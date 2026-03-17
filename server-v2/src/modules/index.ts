@@ -8,3 +8,4 @@ export { LlmsModule } from './llms/index.js';
 export { CompaniesModule } from './companies/index.js';
 export { ProjectsModule } from './projects/index.js';
 export { CostsModule } from './costs/index.js';
+export { SecretsModule } from './secrets/index.js';

@@ -268,6 +268,8 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - financeEvents table exported from @paperclipai/db alongside costEvents, budgetPolicies, budgetIncidents
 - Old server budget service: evaluateCostEvent() called after every cost event creation to check thresholds
 - @paperclipai/plugin-sdk must be built before server-v2 typecheck if bridging old server services
+- For modules with complex crypto/provider logic (secrets, auth), bridge entire old server service factory rather than reimplementing
+- Actor type uses isInstanceAdmin (not instanceAdmin) — always check actor.types.ts
 ---
 
 ## 2026-03-17 22:35 - US-015
@@ -288,3 +290,21 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - byProject uses complex join: costEvents → activityLog → issues → projects for indirect project attribution via heartbeat runs
   - subscriptionInClause pattern: sql.join() for IN clause with multiple billing types
   - plugin-sdk must be built before typecheck when old server services are transitively imported
+
+## 2026-03-17 22:44 - US-016
+- Created SecretsModule with controller, service, module, dto/ files
+- Bridged old server secretService and provider-registry via sub-exports (no DB reimplementation needed)
+- SecretsController serves 6 endpoints: GET /companies/:companyId/secret-providers, GET/POST /companies/:companyId/secrets, POST /secrets/:id/rotate, PATCH /secrets/:id, DELETE /secrets/:id
+- Company access check in controller matches old server assertCompanyAccess pattern
+- Zod DTOs reuse createSecretSchema/rotateSecretSchema/updateSecretSchema from @paperclipai/shared
+- Default provider resolved from PAPERCLIP_SECRETS_PROVIDER env var with local_encrypted fallback
+- Added 2 sub-exports to old server package.json: ./services/secrets, ./secrets/provider-registry
+- Files created: 8 new files (secrets module + DTOs + barrel exports)
+- Files modified: server/package.json, modules/index.ts, app.module.ts, tasks/prd.json
+- **Learnings for future iterations:**
+  - For complex crypto/provider logic, bridge entire old server service via sub-export — avoids reimplementing encryption
+  - Actor type uses isInstanceAdmin (not instanceAdmin) — check actor.types.ts before using
+  - Secrets routes use mixed paths like goals: /companies/:companyId/* for list+create, /secrets/:id for rotate+update+delete
+  - SecretsModule needs no repository port — old server secretService handles DB access internally via Drizzle
+  - Secret values never returned in plaintext — encryption/decryption handled by provider modules
+---

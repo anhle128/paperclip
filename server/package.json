@@ -10,7 +10,9 @@
     "./services/costs": "./src/services/costs.ts",
     "./services/finance": "./src/services/finance.ts",
     "./services/budgets": "./src/services/budgets.ts",
-    "./services/quota-windows": "./src/services/quota-windows.ts"
+    "./services/quota-windows": "./src/services/quota-windows.ts",
+    "./services/secrets": "./src/services/secrets.ts",
+    "./secrets/provider-registry": "./src/secrets/provider-registry.ts"
   },
   "publishConfig": {
     "access": "public",
