@@ -6,7 +6,11 @@
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
     "./agent-auth-jwt": "./src/agent-auth-jwt.ts",
-    "./adapters": "./src/adapters/index.ts"
+    "./adapters": "./src/adapters/index.ts",
+    "./services/costs": "./src/services/costs.ts",
+    "./services/finance": "./src/services/finance.ts",
+    "./services/budgets": "./src/services/budgets.ts",
+    "./services/quota-windows": "./src/services/quota-windows.ts"
   },
   "publishConfig": {
     "access": "public",

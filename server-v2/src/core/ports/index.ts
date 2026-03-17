@@ -4,7 +4,18 @@ export { ISSUE_REPO, type IIssueRepository } from './issue.repository.js';
 export { PROJECT_REPO, type IProjectRepository, type CreateWorkspaceInput } from './project.repository.js';
 export { GOAL_REPO, type IGoalRepository } from './goal.repository.js';
 export { APPROVAL_REPO, type IApprovalRepository } from './approval.repository.js';
-export { COST_REPO, type ICostRepository } from './cost.repository.js';
+export {
+  COST_REPO,
+  type ICostRepository,
+  type CostDateRange,
+  type CostSummary,
+  type CostByAgent,
+  type CostByProvider,
+  type CostByBiller,
+  type CostByAgentModel,
+  type CostWindowSpendRow,
+  type CostByProject,
+} from './cost.repository.js';
 export { ASSET_REPO, type IAssetRepository } from './asset.repository.js';
 export {
   ACTIVITY_REPO,

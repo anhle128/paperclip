@@ -262,4 +262,29 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - Workspace enrichment loads runtime services via workspaceRuntimeServices table grouped by projectWorkspaceId
   - Project delete fetches full enriched entity before deleting (returns enriched response)
   - Old server projects routes do NOT use assertBoard — they use assertCompanyAccess (no BoardMutationGuard needed)
+- For complex business logic (budgets, finance), bridge to old server factory functions via sub-exports rather than reimplementing
+- Budget service has hooks pattern (cancelWorkForScope) — wire in heartbeat module (US-031)
+- Cost aggregation queries use sql template fragments with subscription billing type branching
+- financeEvents table exported from @paperclipai/db alongside costEvents, budgetPolicies, budgetIncidents
+- Old server budget service: evaluateCostEvent() called after every cost event creation to check thresholds
+- @paperclipai/plugin-sdk must be built before server-v2 typecheck if bridging old server services
 ---
+
+## 2026-03-17 22:35 - US-015
+- Created CostsModule with controller, service, module, dto/ files
+- Created DrizzleCostRepository with all cost aggregation queries (summary, byAgent, byProvider, byBiller, byAgentModel, windowSpend, byProject)
+- Updated ICostRepository port with full aggregation interfaces (CostSummary, CostByAgent, CostByProvider, CostByBiller, CostByAgentModel, CostWindowSpendRow, CostByProject)
+- CostsController serves 18 endpoints: cost-events, finance-events, cost aggregations (7), finance aggregations (4), quota-windows, budget overview, budget policies, incident resolution, company/agent budget updates
+- Budget/finance logic bridged from old server via sub-exports (`./services/costs`, `./services/finance`, `./services/budgets`, `./services/quota-windows`)
+- DrizzleCostRepository reimplements cost aggregation queries directly with Drizzle ORM (matching old server SQL patterns)
+- Added 4 sub-exports to old server package.json for cost/finance/budget/quota-windows services
+- Zod DTOs reuse schemas from @paperclipai/shared: createCostEventSchema, createFinanceEventSchema, upsertBudgetPolicySchema, resolveBudgetIncidentSchema, updateBudgetSchema
+- Files created: 12 new files (costs module + drizzle repo + DTOs + barrel exports)
+- Files modified: core/ports/cost.repository.ts, core/ports/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts, server/package.json
+- **Learnings for future iterations:**
+  - For complex business logic (budget enforcement, incident workflow), bridge to old server services via sub-exports rather than reimplementing ~960 lines
+  - Budget hooks placeholder: cancelWorkForScope not wired yet — depends on heartbeat service (US-031)
+  - Cost event creation auto-updates agents.spentMonthlyCents and companies.spentMonthlyCents via monthly window aggregation
+  - byProject uses complex join: costEvents → activityLog → issues → projects for indirect project attribution via heartbeat runs
+  - subscriptionInClause pattern: sql.join() for IN clause with multiple billing types
+  - plugin-sdk must be built before typecheck when old server services are transitively imported

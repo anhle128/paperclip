@@ -6,3 +6,4 @@ export { DrizzleActivityRepository } from './drizzle-activity.repository.js';
 export { DrizzleIssueRepository } from './drizzle-issue.repository.js';
 export { DrizzleCompanyRepository } from './drizzle-company.repository.js';
 export { DrizzleProjectRepository } from './drizzle-project.repository.js';
+export { DrizzleCostRepository } from './drizzle-cost.repository.js';
