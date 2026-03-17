@@ -6,7 +6,13 @@ export {
   type ChainOfCommandEntry,
   type ResolveByReferenceResult,
 } from './agent.repository.js';
-export { ISSUE_REPO, type IIssueRepository, type IssueListFilters } from './issue.repository.js';
+export {
+  ISSUE_REPO,
+  type IIssueRepository,
+  type IssueListFilters,
+  type IssueAttachment,
+  type CreateAttachmentInput,
+} from './issue.repository.js';
 export { PROJECT_REPO, type IProjectRepository, type CreateWorkspaceInput } from './project.repository.js';
 export { GOAL_REPO, type IGoalRepository } from './goal.repository.js';
 export { APPROVAL_REPO, type IApprovalRepository, type ApprovalComment } from './approval.repository.js';

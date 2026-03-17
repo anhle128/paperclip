@@ -21,7 +21,6 @@ import { DATABASE } from './database.module.js';
 import type { Db } from '@paperclipai/db';
 import type { Issue } from '../../core/entities/issue.entity.js';
 import type {
-  IIssueRepository,
   IssueListFilters,
   IssueCreateTransactionData,
   IssueUpdateTransactionData,
@@ -40,7 +39,7 @@ function escapeLikePattern(value: string): string {
 }
 
 @Injectable()
-export class DrizzleIssueRepository implements IIssueRepository {
+export class DrizzleIssueRepository {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
 
   async findByCompany(companyId: string, filters?: IssueListFilters): Promise<Issue[]> {

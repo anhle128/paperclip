@@ -23,6 +23,37 @@ export interface IssueUpdateTransactionData {
   labelIds?: string[];
 }
 
+export interface IssueAttachment {
+  id: string;
+  companyId: string;
+  issueId: string;
+  issueCommentId: string | null;
+  assetId: string;
+  provider: string;
+  objectKey: string;
+  contentType: string;
+  byteSize: number;
+  sha256: string;
+  originalFilename: string | null;
+  createdByAgentId: string | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateAttachmentInput {
+  issueId: string;
+  issueCommentId?: string | null;
+  provider: string;
+  objectKey: string;
+  contentType: string;
+  byteSize: number;
+  sha256: string;
+  originalFilename?: string | null;
+  createdByAgentId?: string | null;
+  createdByUserId?: string | null;
+}
+
 export interface IIssueRepository {
   findByCompany(companyId: string, filters?: IssueListFilters): Promise<Issue[]>;
   findById(id: string): Promise<Issue | null>;
@@ -48,4 +79,22 @@ export interface IIssueRepository {
 
   /** Get project execution workspace policy */
   getProjectExecutionWorkspacePolicy(projectId: string, companyId: string): Promise<unknown>;
+
+  /** Checkout: assign agent to issue with execution lock */
+  checkout(id: string, agentId: string, expectedStatuses: string[], checkoutRunId: string | null): Promise<Issue>;
+
+  /** Release: unassign agent and reset to todo */
+  release(id: string, actorAgentId?: string, actorRunId?: string | null): Promise<Issue | null>;
+
+  /** List attachments for an issue */
+  listAttachments(issueId: string): Promise<IssueAttachment[]>;
+
+  /** Get single attachment by ID */
+  getAttachmentById(id: string): Promise<IssueAttachment | null>;
+
+  /** Create attachment (asset + join row) in a transaction */
+  createAttachment(input: CreateAttachmentInput): Promise<IssueAttachment>;
+
+  /** Remove attachment and its asset in a transaction */
+  removeAttachment(id: string): Promise<IssueAttachment | null>;
 }

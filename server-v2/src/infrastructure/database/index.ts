@@ -4,6 +4,8 @@ export { DrizzleSidebarBadgesRepository } from './drizzle-sidebar-badges.reposit
 export { DrizzleGoalRepository } from './drizzle-goal.repository.js';
 export { DrizzleActivityRepository } from './drizzle-activity.repository.js';
 export { DrizzleIssueRepository } from './drizzle-issue.repository.js';
+export { DrizzleIssueCheckoutRepository } from './drizzle-issue-checkout.repository.js';
+export { DrizzleIssueAttachmentRepository } from './drizzle-issue-attachment.repository.js';
 export { DrizzleCompanyRepository } from './drizzle-company.repository.js';
 export { DrizzleProjectRepository } from './drizzle-project.repository.js';
 export { DrizzleCostRepository } from './drizzle-cost.repository.js';
