@@ -395,3 +395,23 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - normalizeAgentPermissions: CEO role defaults canCreateAgents=true; other roles default false
   - hydrateAgentSpend: aggregates costEvents for current UTC month window per agent
 ---
+
+## 2026-03-17 23:21 - US-021
+- Added hire, pause, resume, terminate endpoints to AgentsController
+- Added 4 status transition methods to IAgentRepository port and DrizzleAgentRepository: pause, resume, terminate, activatePendingApproval
+- Created hire-agent.dto.ts reusing createAgentHireSchema from @paperclipai/shared
+- AgentsService.hire() creates agent with pending_approval or idle status based on company.requireBoardApprovalForNewAgents
+- Hire flow creates approval via ApprovalsService.create() with hire_agent type, redacted config snapshot, and linked source issues
+- Wired ApprovalsModule (exported ApprovalsService) and COMPANY_REPO into AgentsModule
+- Pause/resume/terminate are board-only (BoardMutationGuard), hire uses CompanyMemberGuard
+- Terminate revokes all agentApiKeys; heartbeat cancellation deferred to US-031
+- Files created: server-v2/src/modules/agents/dto/hire-agent.dto.ts
+- Files modified: core/ports/agent.repository.ts, infrastructure/database/drizzle-agent.repository.ts, modules/agents/agents.controller.ts, modules/agents/agents.service.ts, modules/agents/agents.module.ts, modules/agents/dto/index.ts, modules/approvals/approvals.module.ts, tasks/prd.json
+- **Learnings for future iterations:**
+  - ApprovalsModule must export ApprovalsService for other modules to import and use it
+  - Hire flow uses company.requireBoardApprovalForNewAgents to decide pending_approval vs idle initial status
+  - Agent terminate revokes API keys via agentApiKeys table update (revokedAt = now)
+  - activatePendingApproval transitions pending_approval → idle; no-op if already in different status
+  - parseSourceIssueIds deduplicates sourceIssueId + sourceIssueIds into single array
+  - Heartbeat cancellation on pause/terminate deferred to US-031 (heartbeat service not yet wired)
+---

@@ -29,4 +29,12 @@ export interface IAgentRepository {
   resolveByReference(companyId: string, reference: string): Promise<ResolveByReferenceResult>;
   /** Get shortname rows for collision detection */
   getShortnameRows(companyId: string): Promise<{ id: string; name: string; status: string }[]>;
+  /** Set status to paused with reason and cancel active work */
+  pause(id: string, reason?: 'manual' | 'budget' | 'system'): Promise<AgentWithUrlKey | null>;
+  /** Resume a paused agent back to idle */
+  resume(id: string): Promise<AgentWithUrlKey | null>;
+  /** Terminate agent and revoke all API keys */
+  terminate(id: string): Promise<AgentWithUrlKey | null>;
+  /** Transition pending_approval → idle after hire approval */
+  activatePendingApproval(id: string): Promise<AgentWithUrlKey | null>;
 }

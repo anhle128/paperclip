@@ -11,5 +11,6 @@ import { ApprovalsService } from './approvals.service.js';
     ApprovalsService,
     { provide: APPROVAL_REPO, useClass: DrizzleApprovalRepository },
   ],
+  exports: [ApprovalsService],
 })
 export class ApprovalsModule {}

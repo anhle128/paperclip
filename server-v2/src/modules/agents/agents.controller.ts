@@ -21,6 +21,7 @@ import type { Actor } from '../../common/types/actor.types.js';
 import { AgentsService } from './agents.service.js';
 import { createAgentSchema, type CreateAgentDto } from './dto/create-agent.dto.js';
 import { updateAgentSchema, type UpdateAgentDto } from './dto/update-agent.dto.js';
+import { createAgentHireSchema, type HireAgentDto } from './dto/hire-agent.dto.js';
 
 @Controller()
 export class AgentsController {
@@ -57,6 +58,20 @@ export class AgentsController {
     res.status(201).json(agent);
   }
 
+  /** Hire agent — creates with optional approval flow based on company settings */
+  @Post('companies/:companyId/agent-hires')
+  @UseGuards(CompanyMemberGuard)
+  @UsePipes(new ZodValidationPipe(createAgentHireSchema))
+  async hire(
+    @Param('companyId') companyId: string,
+    @Body() dto: HireAgentDto,
+    @CurrentActor() actor: Actor,
+    @Res() res: Response,
+  ) {
+    const result = await this.agentsService.hire(companyId, dto, actor);
+    res.status(201).json(result);
+  }
+
   @Patch('agents/:id')
   @UsePipes(new ZodValidationPipe(updateAgentSchema))
   update(
@@ -65,6 +80,27 @@ export class AgentsController {
     @CurrentActor() actor: Actor,
   ) {
     return this.agentsService.update(id, dto, actor);
+  }
+
+  /** Pause agent — board only, cancels active work */
+  @Post('agents/:id/pause')
+  @UseGuards(BoardMutationGuard)
+  pause(@Param('id') id: string) {
+    return this.agentsService.pause(id);
+  }
+
+  /** Resume paused agent back to idle — board only */
+  @Post('agents/:id/resume')
+  @UseGuards(BoardMutationGuard)
+  resume(@Param('id') id: string) {
+    return this.agentsService.resume(id);
+  }
+
+  /** Terminate agent and revoke API keys — board only */
+  @Post('agents/:id/terminate')
+  @UseGuards(BoardMutationGuard)
+  terminate(@Param('id') id: string) {
+    return this.agentsService.terminate(id);
   }
 
   @Delete('agents/:id')

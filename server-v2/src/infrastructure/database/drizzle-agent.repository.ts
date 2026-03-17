@@ -300,6 +300,67 @@ export class DrizzleAgentRepository implements IAgentRepository {
       .where(eq(agents.companyId, companyId));
   }
 
+  async pause(id: string, reason: 'manual' | 'budget' | 'system' = 'manual'): Promise<AgentWithUrlKey | null> {
+    const existing = await this.findById(id);
+    if (!existing) return null;
+    if (existing.status === 'terminated') throw new Error('Cannot pause terminated agent');
+
+    const updated = await this.db
+      .update(agents)
+      .set({ status: 'paused', pauseReason: reason, pausedAt: new Date(), updatedAt: new Date() })
+      .where(eq(agents.id, id))
+      .returning()
+      .then((r) => r[0] ?? null);
+    return updated ? normalizeAgentRow(updated) : null;
+  }
+
+  async resume(id: string): Promise<AgentWithUrlKey | null> {
+    const existing = await this.findById(id);
+    if (!existing) return null;
+    if (existing.status === 'terminated') throw new Error('Cannot resume terminated agent');
+    if (existing.status === 'pending_approval') throw new Error('Pending approval agents cannot be resumed');
+
+    const updated = await this.db
+      .update(agents)
+      .set({ status: 'idle', pauseReason: null, pausedAt: null, updatedAt: new Date() })
+      .where(eq(agents.id, id))
+      .returning()
+      .then((r) => r[0] ?? null);
+    return updated ? normalizeAgentRow(updated) : null;
+  }
+
+  async terminate(id: string): Promise<AgentWithUrlKey | null> {
+    const existing = await this.findById(id);
+    if (!existing) return null;
+
+    await this.db
+      .update(agents)
+      .set({ status: 'terminated', pauseReason: null, pausedAt: null, updatedAt: new Date() })
+      .where(eq(agents.id, id));
+
+    // Revoke all API keys
+    await this.db
+      .update(agentApiKeys)
+      .set({ revokedAt: new Date() })
+      .where(eq(agentApiKeys.agentId, id));
+
+    return this.findById(id);
+  }
+
+  async activatePendingApproval(id: string): Promise<AgentWithUrlKey | null> {
+    const existing = await this.findById(id);
+    if (!existing) return null;
+    if (existing.status !== 'pending_approval') return existing;
+
+    const updated = await this.db
+      .update(agents)
+      .set({ status: 'idle', updatedAt: new Date() })
+      .where(eq(agents.id, id))
+      .returning()
+      .then((r) => r[0] ?? null);
+    return updated ? normalizeAgentRow(updated) : null;
+  }
+
   private async assertNoCycle(agentId: string, reportsTo: string | null | undefined): Promise<void> {
     if (!reportsTo) return;
     if (reportsTo === agentId) throw new Error('Agent cannot report to itself');
