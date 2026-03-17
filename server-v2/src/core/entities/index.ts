@@ -7,3 +7,5 @@ export type { Approval } from './approval.entity.js';
 export type { Cost } from './cost.entity.js';
 export type { Asset } from './asset.entity.js';
 export type { Activity } from './activity.entity.js';
+export type { Invite } from './invite.entity.js';
+export type { JoinRequest } from './join-request.entity.js';

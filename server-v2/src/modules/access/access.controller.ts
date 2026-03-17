@@ -1,0 +1,146 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+  UsePipes,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+
+import { CompanyMemberGuard } from '../../common/guards/company-member.guard.js';
+import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
+import { Public } from '../../common/decorators/public.decorator.js';
+import { ZodValidationPipe } from '../../common/pipes/index.js';
+import type { Actor } from '../../common/types/actor.types.js';
+import { InviteService } from './services/invite.service.js';
+import { createCompanyInviteSchema, createOpenClawInvitePromptSchema, acceptInviteSchema } from './dto/index.js';
+import { requestBaseUrl, requestIp } from './utils/index.js';
+import { SkillsService } from './services/skills.service.js';
+
+@Controller()
+export class AccessController {
+  constructor(
+    private readonly inviteService: InviteService,
+    private readonly skillsService: SkillsService,
+  ) {}
+
+  // ── Skills routes (public, no auth) ──────────────────────────────
+
+  @Public()
+  @Get('skills/index')
+  listSkills() {
+    return this.skillsService.listSkills();
+  }
+
+  @Public()
+  @Get('skills/:skillName')
+  getSkill(@Param('skillName') skillName: string, @Res() res: Response) {
+    const markdown = this.skillsService.getSkillMarkdown(skillName);
+    res.type('text/markdown').send(markdown);
+  }
+
+  // ── Invite creation ──────────────────────────────────────────────
+
+  @Post('companies/:companyId/invites')
+  @UseGuards(CompanyMemberGuard)
+  @UsePipes(new ZodValidationPipe(createCompanyInviteSchema))
+  async createInvite(
+    @Param('companyId') companyId: string,
+    @Body() body: { allowedJoinTypes: string; defaultsPayload?: Record<string, unknown> | null; agentMessage?: string | null },
+    @CurrentActor() actor: Actor,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const result = await this.inviteService.createInvite({
+      companyId,
+      allowedJoinTypes: body.allowedJoinTypes,
+      defaultsPayload: body.defaultsPayload ?? null,
+      agentMessage: body.agentMessage ?? null,
+      invitedByUserId: actor.userId ?? null,
+      baseUrl: requestBaseUrl(req),
+    });
+    res.status(201).json(result.response);
+  }
+
+  @Post('companies/:companyId/openclaw/invite-prompt')
+  @UseGuards(CompanyMemberGuard)
+  @UsePipes(new ZodValidationPipe(createOpenClawInvitePromptSchema))
+  async createOpenClawInvitePrompt(
+    @Param('companyId') companyId: string,
+    @Body() body: { agentMessage?: string | null },
+    @CurrentActor() actor: Actor,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const result = await this.inviteService.createInvite({
+      companyId,
+      allowedJoinTypes: 'agent',
+      defaultsPayload: null,
+      agentMessage: body.agentMessage ?? null,
+      invitedByUserId: actor.userId ?? null,
+      baseUrl: requestBaseUrl(req),
+    });
+    res.status(201).json(result.response);
+  }
+
+  // ── Invite lookup ────────────────────────────────────────────────
+
+  @Public()
+  @Get('invites/:token')
+  async getInvite(@Param('token') token: string, @Req() req: Request) {
+    return this.inviteService.getInviteByToken(token.trim(), requestBaseUrl(req));
+  }
+
+  @Public()
+  @Get('invites/:token/onboarding')
+  async getOnboarding(@Param('token') token: string, @Req() req: Request) {
+    return this.inviteService.getOnboardingManifest(token.trim(), requestBaseUrl(req));
+  }
+
+  @Public()
+  @Get('invites/:token/onboarding.txt')
+  async getOnboardingText(@Param('token') token: string, @Req() req: Request, @Res() res: Response) {
+    const manifest = await this.inviteService.getOnboardingManifest(token.trim(), requestBaseUrl(req));
+    // Return the manifest as JSON (text document generation is a future enhancement)
+    res.type('text/plain; charset=utf-8').json(manifest);
+  }
+
+  // ── Invite acceptance ────────────────────────────────────────────
+
+  @Public()
+  @Post('invites/:token/accept')
+  @UsePipes(new ZodValidationPipe(acceptInviteSchema))
+  async acceptInvite(
+    @Param('token') token: string,
+    @Body() body: Record<string, unknown>,
+    @CurrentActor() actor: Actor,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const result = await this.inviteService.acceptInvite({
+      token: token.trim(),
+      body,
+      actor,
+      baseUrl: requestBaseUrl(req),
+      openClawAuthHeader: req.header('x-openclaw-auth') ?? null,
+      openClawTokenHeader: req.header('x-openclaw-token') ?? null,
+      clientIp: requestIp(req),
+    });
+    res.status(result.status).json(result.body);
+  }
+
+  // ── Invite revocation ────────────────────────────────────────────
+
+  @Post('invites/:inviteId/revoke')
+  async revokeInvite(
+    @Param('inviteId') inviteId: string,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.inviteService.revokeInvite(inviteId, actor);
+  }
+}

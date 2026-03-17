@@ -31,6 +31,8 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - StorageModule (@Global) bridges old server storage via sub-export `./storage`; inject via STORAGE_SERVICE token
 - Multer in NestJS: use raw multer.single('file') via promise wrapper for multipart uploads (more control than FileInterceptor)
 - CompanyMemberGuard: use @UseGuards(CompanyMemberGuard) for company-scoped routes; use CompanyMemberGuard.assertCompanyAccess(actor, companyId) for entity-scoped routes after fetching entity
+- Drizzle `.set()` rejects `null` for nullable columns; cast via `as Partial<typeof table.$inferInsert>` to work around
+- Complex pure utility functions (e.g., OpenClaw normalization) should be extracted into `utils/` subdirectory within the module
 - Agent shortname resolution: normalizeAgentUrlKey() from @paperclipai/shared; resolveByReference handles UUID vs shortname with ambiguity detection
 - Agent CRUD auth: list/create use CompanyMemberGuard, delete uses BoardMutationGuard, update uses service-level permission checks (self/CEO/creator)
 - Old server uses mixed route paths for CRUD: /companies/:companyId/X for list+create, /X/:id for get+update+delete
@@ -57,6 +59,12 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - Goal fallback: resolveIssueGoalId (create) / resolveNextIssueGoalId (update) from old server sub-export `./services/issue-goal-fallback`
 - Assignee validation: assertAssignableAgent checks agent exists, same company, not pending_approval/terminated; assertAssignableUser checks active company membership
 - Execution workspace settings fallback: if not provided on create and projectId set, derives from project's executionWorkspacePolicy via defaultIssueExecutionWorkspaceSettingsForProject
+- When repository interface grows too large (>200 LOC), split into separate repo classes (checkout, attachment) and compose via useFactory provider in module
+- Composite repo provider: useFactory + bind() to delegate ISSUE_REPO token to multiple DrizzleXxxRepository classes
+- Checkout lock semantics: sameRunLock(checkoutRunId, actorRunId) — if actorRunId set, must match; if null, checkoutRunId must also be null
+- adoptStaleCheckoutRun: checks heartbeatRuns table for terminal/missing run before adopting stale locks
+- Issue attachment routes use mixed paths: /issues/:id/attachments (list), /companies/:companyId/issues/:issueId/attachments (upload), /attachments/:id/content (download), /attachments/:id (delete)
+- shouldWakeAssigneeOnCheckout: returns false only when agent checks out itself with a valid runId
 
 ---
 
@@ -470,4 +478,45 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - assertTransition validates target status is in ALL_ISSUE_STATUSES list; no transition restrictions (any→any allowed)
   - Execution workspace settings auto-derived from project's executionWorkspacePolicy when not explicitly provided on create
   - Label sync is full-replacement semantics: delete all existing, insert new (deduped); validation checks all labelIds exist in company
+---
+
+## 2026-03-18 00:00 - US-025
+- Added checkout and release sub-routes to IssuesController (POST /issues/:id/checkout, POST /issues/:id/release)
+- Added file attachment CRUD routes: GET /issues/:id/attachments, POST /companies/:companyId/issues/:issueId/attachments, GET /attachments/:id/content, DELETE /attachments/:id
+- Created DrizzleIssueCheckoutRepository with full checkout logic: conditional locks, adoption of stale/unlocked checkouts, sameRunLock semantics, heartbeatRuns terminal check
+- Created DrizzleIssueAttachmentRepository with CRUD: listAttachments, getAttachmentById, createAttachment (transactional asset+join), removeAttachment (transactional cascade)
+- Created IssuesCheckoutService with shouldWakeAssigneeOnCheckout utility, agent self-checkout restriction, requireAgentRunId validation
+- Created IssuesAttachmentService with upload (multer+storage), content streaming, and delete (storage+DB cleanup)
+- Used composite useFactory provider to compose three repo classes (CRUD, checkout, attachment) under single ISSUE_REPO token
+- Files created: drizzle-issue-checkout.repository.ts, drizzle-issue-attachment.repository.ts, issues-checkout.controller.ts, issues-checkout.service.ts, issues-attachment.controller.ts, issues-attachment.service.ts, checkout-issue.dto.ts, create-issue-attachment-metadata.dto.ts
+- Files modified: core/ports/issue.repository.ts, core/ports/index.ts, infrastructure/database/index.ts, drizzle-issue.repository.ts, modules/issues/{module,index,dto/index}.ts, tasks/prd.json
+- **Learnings for future iterations:**
+  - When repo interface grows beyond 200 LOC, split into focused repo classes and compose via useFactory + bind() in module providers
+  - DrizzleIssueRepository removed `implements IIssueRepository` since the composite provider satisfies the interface, not the individual class
+  - Checkout has 4 scenarios: normal update, adopt unlocked in-progress, adopt stale run (via heartbeatRuns terminal check), idempotent same-run return
+  - Attachment upload reuses StorageModule (STORAGE_SERVICE) already wired as @Global() — no additional module import needed
+  - Issue attachment routes span 4 different path patterns (mixed company-scoped and entity-scoped, plus /attachments/ root)
+  - shouldWakeAssigneeOnCheckout exported for future heartbeat integration (US-031)
+---
+
+## 2026-03-18 00:30 - US-026
+- Implemented Access module with invite CRUD and bootstrap invite
+- Created entity interfaces: invite.entity.ts, join-request.entity.ts
+- Created IAccessRepository port with invite, join request, and instance admin operations
+- Created DrizzleAccessRepository with Drizzle ORM implementation
+- Created DTOs using Zod schemas from @paperclipai/shared
+- Ported OpenClaw gateway defaults normalization utilities (openclaw-defaults.utils.ts)
+- Ported invite token generation, hashing, collision detection (invite-token.utils.ts)
+- Ported onboarding manifest builder (onboarding-manifest.utils.ts)
+- Created InviteService with create, get, revoke, accept (bootstrap + company join) flows
+- Created SkillsService for /api/skills/* routes
+- Created AccessController with routes: create invite, OpenClaw invite prompt, get invite, onboarding, accept, revoke
+- Wired up AccessModule in AppModule with all providers
+- Files changed: 23 files (21 new, 2 modified barrel exports + app.module)
+- **Learnings for future iterations:**
+  - OpenClaw gateway defaults normalization is ~200 lines of pure logic — extracted to utils file
+  - Drizzle `.set()` does not accept `null` for nullable columns — cast via `as Partial<typeof table.$inferInsert>`
+  - Skills routes are public (no auth) — use @Public() decorator
+  - Invite accept endpoint handles both bootstrap_ceo and company_join invite types
+  - Request base URL extraction needs `x-forwarded-proto` and `x-forwarded-host` header support
 ---

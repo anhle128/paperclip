@@ -49,3 +49,9 @@ export {
   type ISidebarBadgesRepository,
   type SidebarBadgesData,
 } from './sidebar-badges.repository.js';
+export {
+  ACCESS_REPO,
+  type IAccessRepository,
+  type CreateInviteInput,
+  type CreateJoinRequestInput,
+} from './access.repository.js';
