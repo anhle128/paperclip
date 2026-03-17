@@ -4,5 +4,6 @@ packages:
   - packages/plugins/*
   - packages/plugins/examples/*
   - server
+  - server-v2
   - ui
   - cli
