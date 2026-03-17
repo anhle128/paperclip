@@ -10,3 +10,4 @@ export { ProjectsModule } from './projects/index.js';
 export { CostsModule } from './costs/index.js';
 export { SecretsModule } from './secrets/index.js';
 export { ApprovalsModule } from './approvals/index.js';
+export { AssetsModule } from './assets/index.js';

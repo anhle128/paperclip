@@ -14,7 +14,9 @@
     "./services/secrets": "./src/services/secrets.ts",
     "./secrets/provider-registry": "./src/secrets/provider-registry.ts",
     "./redaction": "./src/redaction.ts",
-    "./log-redaction": "./src/log-redaction.ts"
+    "./log-redaction": "./src/log-redaction.ts",
+    "./storage": "./src/storage/index.ts",
+    "./attachment-types": "./src/attachment-types.ts"
   },
   "publishConfig": {
     "access": "public",

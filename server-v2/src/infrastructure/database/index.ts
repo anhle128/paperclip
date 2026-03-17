@@ -8,3 +8,4 @@ export { DrizzleCompanyRepository } from './drizzle-company.repository.js';
 export { DrizzleProjectRepository } from './drizzle-project.repository.js';
 export { DrizzleCostRepository } from './drizzle-cost.repository.js';
 export { DrizzleApprovalRepository } from './drizzle-approval.repository.js';
+export { DrizzleAssetRepository } from './drizzle-asset.repository.js';
