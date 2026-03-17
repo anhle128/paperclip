@@ -1,0 +1,31 @@
+export interface Issue {
+  id: string;
+  companyId: string;
+  projectId: string | null;
+  goalId: string | null;
+  parentId: string | null;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: string;
+  assigneeAgentId: string | null;
+  assigneeUserId: string | null;
+  checkoutRunId: string | null;
+  executionRunId: string | null;
+  executionAgentNameKey: string | null;
+  executionLockedAt: Date | null;
+  createdByAgentId: string | null;
+  createdByUserId: string | null;
+  issueNumber: number | null;
+  identifier: string | null;
+  requestDepth: number;
+  billingCode: string | null;
+  assigneeAdapterOverrides: Record<string, unknown> | null;
+  executionWorkspaceSettings: Record<string, unknown> | null;
+  startedAt: Date | null;
+  completedAt: Date | null;
+  cancelledAt: Date | null;
+  hiddenAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
