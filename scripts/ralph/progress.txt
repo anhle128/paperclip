@@ -1,0 +1,92 @@
+# Ralph Progress Log
+Started: Tue Mar 17 16:59:25 +07 2026
+
+## Codebase Patterns
+- Monorepo uses pnpm workspaces; add new packages to `pnpm-workspace.yaml`
+- All packages extend `tsconfig.base.json` (ES2023, NodeNext)
+- NestJS requires `emitDecoratorMetadata` and `experimentalDecorators` in tsconfig
+- NestJS requires `reflect-metadata` imported before anything else in main.ts
+- Old server runs on port 3100; server-v2 runs on port 3200
+- Use `.js` extensions in imports (NodeNext module resolution)
+- Clean architecture: core/ has zero external imports; only entities + port interfaces
+- DI tokens use `Symbol('X_REPO')` pattern for NestJS custom providers
+- Entity interfaces mirror Drizzle schema: UUID→string, timestamp→Date, jsonb→Record<string, unknown>
+- @Global() NestJS modules only need to be imported in AppModule; all other modules can inject their tokens directly
+- Use sub-exports on old server (`"./config"`) to reuse utilities in server-v2 without heavy coupling
+- ConfigModule must be imported before DatabaseModule (dependency order matters in AppModule imports)
+- APP_CONFIG token: `@Inject(APP_CONFIG) config: Config` for typed config access in any provider
+- Add sub-exports to old server package.json to reuse modules (e.g., `"./agent-auth-jwt"`)
+- drizzle-orm must be a direct dependency in server-v2 when importing query builders (and, eq, isNull)
+- Actor type defined in common/types/actor.types.ts; attach to request via REQUEST_ACTOR_KEY
+- NestJS Reflector used in guards to read decorator metadata (e.g., IS_PUBLIC_KEY)
+
+---
+
+## 2026-03-17 21:35 - US-001
+- Scaffolded server-v2/ NestJS package in monorepo
+- Files created: server-v2/package.json, tsconfig.json, src/main.ts, src/app.module.ts, src/index.ts
+- Files modified: pnpm-workspace.yaml, package.json (root)
+- **Learnings for future iterations:**
+  - NestJS with ESM requires `reflect-metadata` import at top of main.ts
+  - tsconfig needs `emitDecoratorMetadata` + `experimentalDecorators` for NestJS decorators
+  - pnpm install resolves workspace deps automatically with `workspace:*`
+---
+
+## 2026-03-17 21:37 - US-002
+- Created clean architecture folder structure: core/, modules/, infrastructure/, common/, config/
+- Created 9 entity interfaces in core/entities/ derived from @paperclipai/db schema: Company, Agent, Issue, Project, Goal, Approval, Cost, Asset, Activity
+- Created 9 repository port interfaces in core/ports/ with Symbol injection tokens (COMPANY_REPO, AGENT_REPO, etc.)
+- Barrel index.ts exports for all directories
+- Files created: 25 new files across core/entities/, core/ports/, and barrel exports
+- **Learnings for future iterations:**
+  - core/ must have zero imports from outside core/ (clean architecture boundary)
+  - Use `export type` in barrel files for interfaces to avoid runtime overhead
+  - Symbol tokens for DI: `export const X_REPO = Symbol('X_REPO')` pattern for NestJS custom providers
+  - Entity interfaces mirror Drizzle schema columns — UUID→string, timestamp→Date, jsonb→Record<string, unknown>
+---
+
+## 2026-03-17 21:41 - US-003
+- Created @Global() DatabaseModule providing Drizzle Db via DATABASE injection token
+- Uses createDb() from @paperclipai/db with DATABASE_URL env var
+- Barrel exports in infrastructure/database/index.ts
+- Wired DatabaseModule into AppModule imports
+- Files created: server-v2/src/infrastructure/database/database.module.ts, server-v2/src/infrastructure/database/index.ts
+- Files modified: server-v2/src/infrastructure/index.ts, server-v2/src/app.module.ts
+- **Learnings for future iterations:**
+  - DATABASE token uses Symbol('DATABASE') pattern consistent with repo port tokens
+  - @Global() modules don't need to be re-imported in feature modules — just inject the token
+  - createDb() from @paperclipai/db takes a connection URL string and returns Drizzle instance with schema
+---
+
+## 2026-03-17 21:43 - US-004
+- Created @Global() ConfigModule wrapping loadConfig() from old server via sub-export
+- Added `./config` sub-export to @paperclipai/server package.json
+- Added @paperclipai/server + dotenv as deps to server-v2
+- ConfigModule provides typed Config via APP_CONFIG injection token, defaults port to 3200
+- Updated DatabaseModule to use Config.databaseUrl instead of raw process.env.DATABASE_URL
+- Wired ConfigModule into AppModule (before DatabaseModule)
+- Files created: server-v2/src/config/config.module.ts
+- Files modified: server-v2/src/config/index.ts, server-v2/src/app.module.ts, server-v2/src/infrastructure/database/database.module.ts, server-v2/package.json, server/package.json
+- **Learnings for future iterations:**
+  - Use sub-exports in old server (`"./config"`) to expose utilities without pulling in entire server
+  - APP_CONFIG token uses Symbol('APP_CONFIG') — inject with `@Inject(APP_CONFIG) config: Config`
+  - ConfigModule must be imported before DatabaseModule in AppModule (DatabaseModule depends on config)
+  - loadConfig() has side effects (dotenv loading at module level) — this is intentional and desired
+---
+
+## 2026-03-17 21:47 - US-005
+- Created ActorGuard porting auth logic from old server middleware/auth.ts
+- Created @CurrentActor() param decorator for extracting actor from request
+- Created @Public() decorator for skipping auth on public routes
+- Created Actor type interface in common/types/actor.types.ts
+- Added `./agent-auth-jwt` sub-export to old server package.json
+- Added drizzle-orm as direct dependency in server-v2
+- Files created: server-v2/src/common/types/actor.types.ts, types/index.ts, decorators/public.decorator.ts, decorators/current-actor.decorator.ts, decorators/index.ts, guards/actor.guard.ts, guards/index.ts
+- Files modified: server-v2/src/common/index.ts, server-v2/package.json, server/package.json
+- **Learnings for future iterations:**
+  - drizzle-orm needed as direct dep when using query builder functions (and, eq, isNull)
+  - Old server sub-exports pattern: add `"./module-name": "./src/module-name.ts"` to package.json exports
+  - NestJS guards use Reflector to read SetMetadata decorators
+  - Session resolution placeholder left in ActorGuard — will be wired in US-032 (Better Auth)
+  - Actor attached to request via string key REQUEST_ACTOR_KEY, not Express global augmentation
+---
