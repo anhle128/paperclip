@@ -23,6 +23,26 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - @Public() decorator on controller methods skips ActorGuard; use for health and unauthenticated endpoints
 - Feature module repository binding: { provide: SYMBOL_TOKEN, useClass: DrizzleImpl } in module providers array
 - @paperclipai/db exports budget tables: budgetIncidents, budgetPolicies alongside core tables
+- @paperclipai/db exports joinRequests, heartbeatRuns tables for sidebar badge / heartbeat queries
+- Feature modules can bind repos from other modules locally (e.g., DASHBOARD_REPO in SidebarBadgesModule providers)
+- selectDistinctOn([column]) in Drizzle gets one row per distinct value (useful for latest-per-group queries)
+- BoardMutationGuard in common/guards/ checks actor.type === 'board'; apply with @UseGuards(BoardMutationGuard) on mutation endpoints
+- Zod DTOs: re-export schemas from @paperclipai/shared in dto/ files; apply via @UsePipes(new ZodValidationPipe(schema))
+- Old server uses mixed route paths for CRUD: /companies/:companyId/X for list+create, /X/:id for get+update+delete
+- Companies routes all under /companies/* prefix (list, stats, get, create, update, archive, delete) — no mixed paths like goals
+- Company create uses unique issuePrefix allocation with retry loop on constraint violation (companies_issue_prefix_idx)
+- Company remove cascades deletion through all child tables in dependency order within a transaction
+- EnrichedCompany adds logoAssetId+logoUrl on top of base Company entity; spentMonthlyCents hydrated from costEvents table
+- CompaniesService filters list/stats by actor.companyIds for non-admin/non-local users
+- BoardMutationGuard on companies routes checks board actor for read operations too (matching old server assertBoard)
+- Issue resolution by ref: /^[A-Z]+-\d+$/i → findByIdentifier, else findById (used in activity/issues routes)
+- LLMs routes mount at root level (not under /api); use setGlobalPrefix exclude: ['llms/(.*)'] in main.ts
+- Add sub-exports to old server package.json for reusing modules: "./adapters" → "./src/adapters/index.ts"
+- DrizzleIssueRepository created in US-011; reuse via { provide: ISSUE_REPO, useClass: DrizzleIssueRepository } in module providers
+- Project shortname resolution: normalizeProjectUrlKey() from @paperclipai/shared converts name to kebab-case slug; resolveByReference handles UUID vs shortname
+- Workspace operations (create/update/remove) must maintain single-primary invariant via transactions
+- Project enrichment requires two passes: attachGoals (from projectGoals join table) then attachWorkspaces (with runtime services)
+- Old server project routes use mixed paths: /companies/:companyId/projects for list+create, /projects/:id for get+update+delete+workspaces
 
 ---
 
@@ -139,4 +159,107 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - Use Promise.all in service layer for parallel independent DB queries to improve performance
   - Budget overview in old server calls budgetService.overview() which is complex; simplified to direct DB counts for dashboard summary
   - @paperclipai/db exports budgetIncidents, budgetPolicies, projects tables alongside agents, issues, etc.
+---
+
+## 2026-03-17 22:06 - US-009
+- Created SidebarBadgesModule with controller, service, module, barrel exports
+- Created ISidebarBadgesRepository port in core/ports/ with Symbol SIDEBAR_BADGES_REPO token
+- Created DrizzleSidebarBadgesRepository with queries for actionable approvals, failed heartbeat runs, pending join requests
+- SidebarBadgesController at GET /api/companies/:companyId/sidebar-badges returns { inbox, approvals, failedRuns, joinRequests }
+- Service reuses IDashboardRepository for alerts calculation (agent error count, budget utilization)
+- Inbox count = failedRuns + alertsCount + joinRequests + approvals (matches old server logic)
+- Files created: core/ports/sidebar-badges.repository.ts, infrastructure/database/drizzle-sidebar-badges.repository.ts, modules/sidebar-badges/{service,controller,module,index}.ts
+- Files modified: core/ports/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts
+- **Learnings for future iterations:**
+  - SidebarBadgesModule needs DASHBOARD_REPO provider too (reuses dashboard repo for alerts calc) — bind it in module providers
+  - Old server sidebar-badges route uses accessService for join permission check; simplified to board actor source/instanceAdmin check until AccessModule exists
+  - @paperclipai/db exports joinRequests, heartbeatRuns tables for sidebar badge queries
+  - selectDistinctOn([column]) works for getting latest heartbeat run per agent
+---
+
+## 2026-03-17 22:09 - US-010
+- Created GoalsModule with controller, service, module, dto/ files
+- Created DrizzleGoalRepository in infrastructure/database/
+- Created BoardMutationGuard in common/guards/ (reusable for all board-only mutation endpoints)
+- GoalsController at /api/companies/:companyId/goals (list) and /api/goals/:id (get, update, delete)
+- Zod DTOs reuse createGoalSchema/updateGoalSchema from @paperclipai/shared
+- BoardMutationGuard applied to POST, PATCH, DELETE endpoints
+- Files created: common/guards/board-mutation.guard.ts, infrastructure/database/drizzle-goal.repository.ts, modules/goals/{dto/create-goal.dto.ts, dto/update-goal.dto.ts, dto/index.ts, goals.service.ts, goals.controller.ts, goals.module.ts, index.ts}
+- Files modified: common/guards/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts
+- **Learnings for future iterations:**
+  - BoardMutationGuard is reusable — apply with @UseGuards(BoardMutationGuard) on any mutation endpoint that requires board actor
+  - Old server goals routes use mixed paths: /companies/:companyId/goals for list+create, /goals/:id for get+update+delete
+  - ZodValidationPipe applied per-route via @UsePipes(new ZodValidationPipe(schema)) — works with Zod schemas from @paperclipai/shared
+  - Service layer returns the deleted entity (fetches before delete) to match old server response shape
+---
+
+## 2026-03-17 22:13 - US-011
+- Created ActivityModule with controller, service, module, dto/ files
+- Created DrizzleActivityRepository with all 5 query methods (list with filters, forIssue, runsForIssue, issuesForRun, create)
+- Created DrizzleIssueRepository (needed by activity service for issue resolution by identifier or UUID)
+- Added findByIdentifier? optional method to IIssueRepository port
+- Updated IActivityRepository port with full interface (ActivityFilters, RunSummary, IssueSummary types)
+- ActivityController serves: GET /companies/:companyId/activity, POST /companies/:companyId/activity, GET /issues/:id/activity, GET /issues/:id/runs, GET /heartbeat-runs/:runId/issues
+- Files created: 10 new files (activity module + drizzle repos)
+- Files modified: core/ports/index.ts, core/ports/issue.repository.ts, core/ports/activity.repository.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts
+- **Learnings for future iterations:**
+  - Activity routes span multiple entity scopes (company, issue, heartbeat-run) — single controller handles all
+  - DrizzleIssueRepository created early as dependency for ActivityService issue resolution
+  - findByIdentifier is optional on IIssueRepository (not all consumers need it) — use ?. call in service
+  - issuesForRun has complex logic: merges activity-log-derived issues with contextSnapshot issueId from heartbeatRuns
+  - Old server activity list filters hidden issues via LEFT JOIN + isNull(issues.hiddenAt) check
+---
+
+## 2026-03-17 22:18 - US-012
+- Created LlmsModule with controller serving 3 plain text endpoints at root level (not under /api)
+- Routes: GET /llms/agent-configuration.txt, GET /llms/agent-icons.txt, GET /llms/agent-configuration/:adapterType.txt
+- Added `./adapters` sub-export to old server package.json for reusing listServerAdapters()
+- Excluded /llms routes from global /api prefix via setGlobalPrefix exclude option
+- Files created: server-v2/src/modules/llms/{llms.controller.ts, llms.module.ts, index.ts}
+- Files modified: server-v2/src/modules/index.ts, server-v2/src/app.module.ts, server-v2/src/main.ts, server/package.json
+- **Learnings for future iterations:**
+  - Routes outside /api prefix: use setGlobalPrefix('api', { exclude: ['path/(.*)'] }) in main.ts
+  - Old server LLM routes have no /.well-known/ endpoints despite PRD mention — only /llms/* paths exist
+  - @Public() decorator on all LLM endpoints since they serve non-sensitive static documentation
+  - Use @Res() for text/plain responses — NestJS defaults to JSON content type otherwise
+---
+
+## 2026-03-17 22:22 - US-013
+- Created CompaniesModule with controller, service, module, dto/ files
+- Created DrizzleCompanyRepository with full port: list, findById, create (unique prefix), update (logo handling), archive, remove (cascade), stats
+- Updated ICompanyRepository port with EnrichedCompany (logoUrl, hydrated spend), CompanyStats types
+- CompaniesController at /api/companies — list, stats, get, create (201), update, archive, delete
+- Service filters list/stats by actor permissions (local_implicit/instanceAdmin see all, others filtered by companyIds)
+- Zod DTOs reuse createCompanySchema/updateCompanySchema from @paperclipai/shared
+- BoardMutationGuard applied to all endpoints (old server uses assertBoard on reads too)
+- Files created: 8 new files (companies module + drizzle repo)
+- Files modified: core/ports/company.repository.ts, core/ports/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts
+- **Learnings for future iterations:**
+  - Companies routes all under /api/companies/* — no mixed paths unlike goals (/goals/:id)
+  - Company create requires unique issuePrefix via retry loop on DB constraint violation
+  - Company remove is a heavy cascade delete through ~20 child tables in dependency order
+  - EnrichedCompany extends base entity with logoAssetId+logoUrl; spend hydrated from costEvents aggregation
+  - BoardMutationGuard reused on read endpoints (list, stats, get) — old server asserts board for all company routes
+  - @Res() needed for 201 status on create — NestJS auto-returns 200 otherwise
+---
+
+## 2026-03-17 22:27 - US-014
+- Created ProjectsModule with controller, service, module, dto/ files
+- Created DrizzleProjectRepository with full port: list, findById, create (unique shortname), update (collision check), delete, resolveByReference, workspace CRUD
+- Updated Project entity with ProjectWithGoals, ProjectGoalRef, ProjectWorkspace enriched types
+- Updated IProjectRepository port with full interface including workspace operations and shortname resolution
+- ProjectsController serves: GET /companies/:companyId/projects, GET/PATCH/DELETE /projects/:id, GET/POST /projects/:id/workspaces, PATCH/DELETE /projects/:id/workspaces/:workspaceId
+- Shortname resolution via resolveId() in service — handles UUID passthrough and companyId-scoped shortname lookup with ambiguity detection
+- Workspace operations maintain single-primary invariant via transactions
+- Zod DTOs reuse createProjectSchema/updateProjectSchema/createProjectWorkspaceSchema/updateProjectWorkspaceSchema from @paperclipai/shared
+- Files created: 10 new files (projects module + drizzle repo + DTOs)
+- Files modified: core/entities/project.entity.ts, core/ports/project.repository.ts, core/ports/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts
+- **Learnings for future iterations:**
+  - Project routes use mixed paths like goals: /companies/:companyId/projects for list+create, /projects/:id/* for everything else
+  - Shortname resolution in NestJS done in service layer (no Express param middleware equivalent)
+  - Project create auto-assigns color from PROJECT_COLORS palette if none provided
+  - resolveProjectNameForUniqueShortname appends suffix 2-9999 on collision; fallback to timestamp
+  - Workspace enrichment loads runtime services via workspaceRuntimeServices table grouped by projectWorkspaceId
+  - Project delete fetches full enriched entity before deleting (returns enriched response)
+  - Old server projects routes do NOT use assertBoard — they use assertCompanyAccess (no BoardMutationGuard needed)
 ---
