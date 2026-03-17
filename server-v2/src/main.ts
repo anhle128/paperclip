@@ -7,7 +7,9 @@ import { APP_CONFIG, type Config } from './config/index.js';
 
 async function bootstrap() {
   const app: INestApplication = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', {
+    exclude: ['llms/(.*)'],
+  });
 
   const config = app.get<Config>(APP_CONFIG);
   const port = config.port;
