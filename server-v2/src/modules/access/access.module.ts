@@ -1,18 +1,23 @@
 import { Module } from '@nestjs/common';
 
-import { ACCESS_REPO } from '../../core/ports/index.js';
-import { DrizzleAccessRepository } from '../../infrastructure/database/index.js';
+import { ACCESS_REPO, AGENT_REPO, ACTIVITY_REPO } from '../../core/ports/index.js';
+import { DrizzleAccessRepository, DrizzleAgentRepository, DrizzleActivityRepository } from '../../infrastructure/database/index.js';
 import { AccessController } from './access.controller.js';
+import { AccessMembershipController } from './access-membership.controller.js';
 import { InviteService } from './services/invite.service.js';
+import { MembershipService } from './services/membership.service.js';
 import { SkillsService } from './services/skills.service.js';
 
 @Module({
-  controllers: [AccessController],
+  controllers: [AccessController, AccessMembershipController],
   providers: [
     InviteService,
+    MembershipService,
     SkillsService,
     { provide: ACCESS_REPO, useClass: DrizzleAccessRepository },
+    { provide: AGENT_REPO, useClass: DrizzleAgentRepository },
+    { provide: ACTIVITY_REPO, useClass: DrizzleActivityRepository },
   ],
-  exports: [InviteService],
+  exports: [InviteService, MembershipService],
 })
 export class AccessModule {}
