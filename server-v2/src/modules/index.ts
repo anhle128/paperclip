@@ -6,3 +6,4 @@ export { GoalsModule } from './goals/index.js';
 export { ActivityModule } from './activity/index.js';
 export { LlmsModule } from './llms/index.js';
 export { CompaniesModule } from './companies/index.js';
+export { ProjectsModule } from './projects/index.js';
