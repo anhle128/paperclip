@@ -1,2 +1,1 @@
-// Infrastructure barrel export
-// Database, auth, storage, and other infra modules will be added here
+export { DatabaseModule, DATABASE } from './database/index.js';
