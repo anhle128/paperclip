@@ -270,6 +270,11 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - @paperclipai/plugin-sdk must be built before server-v2 typecheck if bridging old server services
 - For modules with complex crypto/provider logic (secrets, auth), bridge entire old server service factory rather than reimplementing
 - Actor type uses isInstanceAdmin (not instanceAdmin) — always check actor.types.ts
+- Old server sub-exports for redaction: `./redaction` → redactEventPayload, `./log-redaction` → redactCurrentUserText
+- Approval state machine: pending → approved/rejected, pending → revision_requested → (resubmit) → pending; resolve uses updateWhereStatus for race safety
+- Approvals routes use mixed paths: /companies/:companyId/approvals for list+create, /approvals/:id/* for everything else
+- approve/reject endpoints use BoardMutationGuard; resubmit/comments use assertCompanyAccess (no board required)
+- hire_agent side effects in approve/reject deferred to US-020/US-021 (Agents module) — state transitions work without them
 ---
 
 ## 2026-03-17 22:35 - US-015
@@ -307,4 +312,25 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - Secrets routes use mixed paths like goals: /companies/:companyId/* for list+create, /secrets/:id for rotate+update+delete
   - SecretsModule needs no repository port — old server secretService handles DB access internally via Drizzle
   - Secret values never returned in plaintext — encryption/decryption handled by provider modules
+---
+
+## 2026-03-17 22:50 - US-017
+- Created ApprovalsModule with controller, service, module, dto/ files (5 DTOs + barrel)
+- Created DrizzleApprovalRepository with full CRUD + comments + issue-approval linking
+- Updated IApprovalRepository port with full interface (findByCompany w/ status filter, updateWhereStatus, listComments, addComment, listIssuesForApproval, linkIssues)
+- ApprovalsController serves 10 endpoints: GET /companies/:companyId/approvals, GET /approvals/:id, POST /companies/:companyId/approvals (201), GET /approvals/:id/issues, POST /approvals/:id/approve, POST /approvals/:id/reject, POST /approvals/:id/request-revision, POST /approvals/:id/resubmit, GET /approvals/:id/comments, POST /approvals/:id/comments (201)
+- State machine: pending→approved/rejected, pending→revision_requested→(resubmit)→pending; uses updateWhereStatus for race-safe resolution
+- Payload redaction via bridged old server redactEventPayload; comment body redaction via redactCurrentUserText
+- Added 2 sub-exports to old server package.json: ./redaction, ./log-redaction
+- Zod DTOs reuse createApprovalSchema/resolveApprovalSchema/requestApprovalRevisionSchema/resubmitApprovalSchema/addApprovalCommentSchema from @paperclipai/shared
+- BoardMutationGuard on approve/reject/request-revision; assertCompanyAccess on list/get/create/resubmit/comments
+- hire_agent side effects (agent creation, budget upsert, wakeup) deferred to US-020/US-021/US-031
+- Files created: 14 new files (approvals module + drizzle repo + DTOs + barrel exports)
+- Files modified: core/ports/approval.repository.ts, core/ports/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts, server/package.json, tasks/prd.json
+- **Learnings for future iterations:**
+  - updateWhereStatus pattern for race-safe state transitions: UPDATE WHERE id=X AND status IN (...) RETURNING
+  - Old server redaction modules available via sub-exports: ./redaction (redactEventPayload), ./log-redaction (redactCurrentUserText)
+  - Approval comments redact body via redactCurrentUserText (OS username/homedir scrubbing)
+  - approve/reject return { approval, applied } — applied=false means idempotent (already in target status)
+  - Resubmit has agent-only check: requesting agent can resubmit their own, enforced via actor.agentId comparison
 ---
