@@ -15,3 +15,8 @@ export {
   type CompanyBudgetInfo,
   type BudgetOverviewCounts,
 } from './dashboard.repository.js';
+export {
+  SIDEBAR_BADGES_REPO,
+  type ISidebarBadgesRepository,
+  type SidebarBadgesData,
+} from './sidebar-badges.repository.js';
