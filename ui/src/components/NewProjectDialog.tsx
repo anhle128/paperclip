@@ -45,7 +45,7 @@ type WorkspaceSetup = "none" | "local" | "repo" | "both";
 const REPO_ONLY_CWD_SENTINEL = "/__paperclip_repo_only__";
 
 export function NewProjectDialog() {
-  const { newProjectOpen, closeNewProject } = useDialog();
+  const { newProjectOpen, closeNewProject, openNewGoal } = useDialog();
   const { selectedCompanyId, selectedCompany } = useCompany();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -440,6 +440,22 @@ export function NewProjectDialog() {
                   All goals already selected.
                 </div>
               )}
+              <div className="border-t border-border mt-1 pt-1">
+                <button
+                  className="flex items-center gap-2 w-full px-2 py-1.5 text-xs rounded hover:bg-accent/50 text-muted-foreground"
+                  onClick={() => {
+                    setGoalOpen(false);
+                    openNewGoal({
+                      onCreated: (goalId) => {
+                        setGoalIds((prev) => [...prev, goalId]);
+                      },
+                    });
+                  }}
+                >
+                  <Plus className="h-3 w-3" />
+                  Create new goal
+                </button>
+              </div>
             </PopoverContent>
           </Popover>
 

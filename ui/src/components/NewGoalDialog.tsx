@@ -61,8 +61,9 @@ export function NewGoalDialog() {
   const createGoal = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       goalsApi.create(selectedCompanyId!, data),
-    onSuccess: () => {
+    onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.goals.list(selectedCompanyId!) });
+      newGoalDefaults.onCreated?.(created.id);
       reset();
       closeNewGoal();
     },

@@ -7,6 +7,7 @@ import { cn, formatDate } from "../lib/utils";
 import { goalsApi } from "../api/goals";
 import { projectsApi } from "../api/projects";
 import { useCompany } from "../context/CompanyContext";
+import { useDialog } from "../context/DialogContext";
 import { queryKeys } from "../lib/queryKeys";
 import { statusBadge, statusBadgeDefault } from "../lib/status-colors";
 import { Separator } from "@/components/ui/separator";
@@ -156,6 +157,7 @@ function ProjectStatusPicker({ status, onChange }: { status: string; onChange: (
 
 export function ProjectProperties({ project, onUpdate, onFieldUpdate, getFieldSaveState, onArchive, archivePending }: ProjectPropertiesProps) {
   const { selectedCompanyId } = useCompany();
+  const { openNewGoal } = useDialog();
   const queryClient = useQueryClient();
   const [goalOpen, setGoalOpen] = useState(false);
   const [executionWorkspaceAdvancedOpen, setExecutionWorkspaceAdvancedOpen] = useState(false);
@@ -453,7 +455,6 @@ export function ProjectProperties({ project, onUpdate, onFieldUpdate, getFieldSa
                   variant="outline"
                   size="xs"
                   className="h-6 w-fit px-2"
-                  disabled={availableGoals.length === 0}
                 >
                   <Plus className="h-3 w-3 mr-1" />
                   Goal
@@ -475,6 +476,22 @@ export function ProjectProperties({ project, onUpdate, onFieldUpdate, getFieldSa
                     </button>
                   ))
                 )}
+                <div className="border-t border-border mt-1 pt-1">
+                  <button
+                    className="flex items-center gap-2 w-full px-2 py-1.5 text-xs rounded hover:bg-accent/50 text-muted-foreground"
+                    onClick={() => {
+                      setGoalOpen(false);
+                      openNewGoal({
+                        onCreated: (goalId) => {
+                          addGoal(goalId);
+                        },
+                      });
+                    }}
+                  >
+                    <Plus className="h-3 w-3" />
+                    Create new goal
+                  </button>
+                </div>
               </PopoverContent>
             </Popover>
           )}

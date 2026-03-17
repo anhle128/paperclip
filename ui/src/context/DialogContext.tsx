@@ -12,6 +12,7 @@ interface NewIssueDefaults {
 
 interface NewGoalDefaults {
   parentId?: string;
+  onCreated?: (goalId: string) => void;
 }
 
 interface OnboardingOptions {

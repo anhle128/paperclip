@@ -47,3 +47,14 @@ tmp/
 tests/e2e/test-results/
 tests/e2e/playwright-report/
 .superset/
+
+# **/.claude
+# **/.claude/skills
+
+# **/openspec
+# **/.opencode
+# **/.github
+# **/plans
+# **/CLAUDE.md
+# **/release-manifest.json
+# **/.repomixignore

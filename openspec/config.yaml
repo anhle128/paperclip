@@ -1,0 +1,61 @@
+schema: spec-driven
+
+context: |
+  # Paperclip — AI Agent Company Orchestration Platform
+
+  ## Domain
+  Open-source control plane for autonomous AI companies. Manages companies, org charts,
+  goals, issues (tasks), agents, budgets, governance, heartbeat-driven execution, and
+  company portability. One deployment runs multiple companies with full data isolation.
+
+  ## Tech Stack
+  - **Monorepo**: pnpm workspace (Node.js 20+, TypeScript)
+  - **Server**: Express 5, Drizzle ORM, PostgreSQL (embedded fallback), Pino logging, Zod validation
+  - **UI**: React 19, Vite, TailwindCSS 4, Radix UI, TanStack Query, react-router-dom
+  - **Auth**: Better Auth (authenticated mode) or implicit local_trusted mode
+  - **Adapters**: claude-local, codex-local, cursor-local, gemini-local, openclaw-gateway, opencode-local, pi-local
+  - **DB**: PostgreSQL via Drizzle ORM, migrations in packages/db/src/migrations/
+  - **Testing**: Vitest (unit/integration), Playwright (E2E)
+  - **Secrets**: Local encrypted provider, strict mode optional
+  - **Storage**: local_disk or S3-compatible
+
+  ## Workspace Layout
+  - server/ — Express API + adapter orchestration (@paperclipai/server)
+  - ui/ — React frontend (@paperclipai/ui)
+  - packages/db/ — Drizzle schema, migrations (@paperclipai/db)
+  - packages/shared/ — Shared types/constants (@paperclipai/shared)
+  - packages/adapter-utils/ — Base adapter types (@paperclipai/adapter-utils)
+  - packages/adapters/*/ — Per-agent adapter packages
+  - cli/ — paperclipai CLI tool
+
+  ## Key Patterns
+  - Routes delegate to services; services use Drizzle queries
+  - Adapter registry maps type strings to ServerAdapterModule implementations
+  - WebSocket for real-time UI events
+  - Company-scoped data isolation on every entity
+  - Deployment modes: local_trusted (no auth) vs authenticated (Better Auth sessions)
+  - Config: config file + env vars (PAPERCLIP_*), env wins
+
+  ## Conventions
+  - Conventional commits (feat:, fix:, docs:, refactor:, test:, chore:)
+  - kebab-case file names
+  - Do NOT commit pnpm-lock.yaml in PRs (CI owns it)
+  - Code files under 200 lines, modularize if exceeded
+
+rules:
+  proposal:
+    - Keep proposals concise, focus on why and scope
+    - Reference existing SPEC.md/SPEC-implementation.md sections when relevant
+    - Include non-goals to prevent scope creep
+  specs:
+    - Specs must reference the canonical data model from SPEC-implementation.md
+    - Include state machine transitions where applicable
+    - Use Given/When/Then for behavioral requirements
+  design:
+    - Reference existing server layers (routes → services → Drizzle)
+    - Specify which workspace packages are affected
+    - Note adapter implications if applicable
+  tasks:
+    - Break into chunks that fit in one focused session
+    - Group by workspace package (server, ui, packages/db, etc.)
+    - Include typecheck and test verification as final tasks
