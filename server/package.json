@@ -19,7 +19,8 @@
     "./attachment-types": "./src/attachment-types.ts",
     "./services/execution-workspace-policy": "./src/services/execution-workspace-policy.ts",
     "./services/issue-goal-fallback": "./src/services/issue-goal-fallback.ts",
-    "./services/goals": "./src/services/goals.ts"
+    "./services/goals": "./src/services/goals.ts",
+    "./services/plugins": "./src/services/plugin-barrel.ts"
   },
   "publishConfig": {
     "access": "public",
