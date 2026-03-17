@@ -6,10 +6,11 @@ import { DatabaseModule } from './infrastructure/database/index.js';
 import { ActorGuard, HttpExceptionFilter, LoggingInterceptor } from './common/index.js';
 import { StorageModule } from './infrastructure/storage/index.js';
 import { PluginBridgeModule } from './infrastructure/plugin-bridge/index.js';
+import { HeartbeatModule } from './infrastructure/heartbeat/index.js';
 import { HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule, IssuesModule, AccessModule, PluginsModule } from './modules/index.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, StorageModule, PluginBridgeModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule, IssuesModule, AccessModule, PluginsModule],
+  imports: [ConfigModule, DatabaseModule, StorageModule, PluginBridgeModule, HeartbeatModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule, IssuesModule, AccessModule, PluginsModule],
   controllers: [],
   providers: [
     { provide: APP_GUARD, useClass: ActorGuard },

@@ -1,3 +1,4 @@
 export { DatabaseModule, DATABASE } from './database/index.js';
 export { StorageModule, STORAGE_SERVICE, type StorageService } from './storage/index.js';
 export { PluginBridgeModule, PLUGIN_LOADER, PLUGIN_LIFECYCLE_MANAGER, PLUGIN_WORKER_MANAGER, PLUGIN_JOB_SCHEDULER, PLUGIN_JOB_STORE, PLUGIN_TOOL_DISPATCHER, PLUGIN_EVENT_BUS, PLUGIN_JOB_COORDINATOR } from './plugin-bridge/index.js';
+export { HeartbeatModule, HeartbeatService } from './heartbeat/index.js';

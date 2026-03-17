@@ -20,7 +20,9 @@
     "./services/execution-workspace-policy": "./src/services/execution-workspace-policy.ts",
     "./services/issue-goal-fallback": "./src/services/issue-goal-fallback.ts",
     "./services/goals": "./src/services/goals.ts",
-    "./services/plugins": "./src/services/plugin-barrel.ts"
+    "./services/plugins": "./src/services/plugin-barrel.ts",
+    "./services/heartbeat": "./src/services/heartbeat.ts",
+    "./services/workspace-runtime": "./src/services/workspace-runtime.ts"
   },
   "publishConfig": {
     "access": "public",
