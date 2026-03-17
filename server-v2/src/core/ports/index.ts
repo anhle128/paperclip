@@ -7,3 +7,11 @@ export { APPROVAL_REPO, type IApprovalRepository } from './approval.repository.j
 export { COST_REPO, type ICostRepository } from './cost.repository.js';
 export { ASSET_REPO, type IAssetRepository } from './asset.repository.js';
 export { ACTIVITY_REPO, type IActivityRepository } from './activity.repository.js';
+export {
+  DASHBOARD_REPO,
+  type IDashboardRepository,
+  type AgentStatusCounts,
+  type TaskStatusCounts,
+  type CompanyBudgetInfo,
+  type BudgetOverviewCounts,
+} from './dashboard.repository.js';

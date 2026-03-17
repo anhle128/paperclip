@@ -19,6 +19,10 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - drizzle-orm must be a direct dependency in server-v2 when importing query builders (and, eq, isNull)
 - Actor type defined in common/types/actor.types.ts; attach to request via REQUEST_ACTOR_KEY
 - NestJS Reflector used in guards to read decorator metadata (e.g., IS_PUBLIC_KEY)
+- Register global guards/filters/interceptors via APP_GUARD/APP_FILTER/APP_INTERCEPTOR in AppModule providers array
+- @Public() decorator on controller methods skips ActorGuard; use for health and unauthenticated endpoints
+- Feature module repository binding: { provide: SYMBOL_TOKEN, useClass: DrizzleImpl } in module providers array
+- @paperclipai/db exports budget tables: budgetIncidents, budgetPolicies alongside core tables
 
 ---
 
@@ -89,4 +93,50 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - NestJS guards use Reflector to read SetMetadata decorators
   - Session resolution placeholder left in ActorGuard — will be wired in US-032 (Better Auth)
   - Actor attached to request via string key REQUEST_ACTOR_KEY, not Express global augmentation
+---
+
+## 2026-03-17 21:55 - US-006
+- Created ZodValidationPipe in common/pipes/zod-validation.pipe.ts — validates request bodies against Zod schemas, throws BadRequestException with { error, details } on failure
+- Created HttpExceptionFilter in common/filters/http-exception.filter.ts — catches all exceptions, returns { error: string } format matching old server; handles HttpException, ZodError, and unknown errors
+- Created LoggingInterceptor in common/interceptors/logging.interceptor.ts — logs HTTP method, url, status, duration matching old server pino-http format
+- Barrel exports added for pipes/, filters/, interceptors/ and wired into common/index.ts
+- Files created: 6 new files (3 implementations + 3 barrel exports)
+- Files modified: server-v2/src/common/index.ts
+- **Learnings for future iterations:**
+  - ZodValidationPipe is used per-route via @UsePipes(new ZodValidationPipe(schema)), not as a global pipe (no global schema)
+  - HttpExceptionFilter handles both NestJS HttpException and raw ZodError for backward compat
+  - LoggingInterceptor uses NestJS Logger (not pino directly) — keeps logging consistent with NestJS ecosystem
+  - These globals will be registered in main.ts bootstrap in US-007
+---
+
+## 2026-03-17 21:57 - US-007
+- Created HealthModule with controller, service, module, barrel exports
+- HealthService ports exact logic from old server routes/health.ts (bootstrap status, invite check, features)
+- HealthController at GET /api/health with @Public() decorator
+- Updated main.ts to use config port, global prefix 'api'
+- Updated AppModule with global providers: ActorGuard (APP_GUARD), HttpExceptionFilter (APP_FILTER), LoggingInterceptor (APP_INTERCEPTOR)
+- Files created: server-v2/src/modules/health/{health.service.ts, health.controller.ts, health.module.ts, index.ts}
+- Files modified: server-v2/src/modules/index.ts, server-v2/src/app.module.ts, server-v2/src/main.ts
+- **Learnings for future iterations:**
+  - Register globals via APP_GUARD/APP_FILTER/APP_INTERCEPTOR tokens in AppModule providers (not in main.ts)
+  - Health endpoint uses @Public() to skip ActorGuard auth
+  - main.ts reads port from DI config via app.get<Config>(APP_CONFIG)
+  - HealthService needs both DATABASE and APP_CONFIG injected for bootstrap status checks
+---
+
+## 2026-03-17 22:00 - US-008
+- Created DashboardModule with controller, service, module, barrel exports
+- Created IDashboardRepository port in core/ports/ with Symbol DASHBOARD_REPO token
+- Created DrizzleDashboardRepository in infrastructure/database/ implementing all dashboard queries
+- DashboardController at GET /api/companies/:companyId/dashboard returns same aggregated data shape as old server
+- Service uses Promise.all for parallel DB queries (agent counts, task counts, approvals, spend, budgets)
+- Budget overview counts use budgetIncidents + budgetPolicies tables for active incidents, pending approvals, paused agents/projects
+- Files created: core/ports/dashboard.repository.ts, infrastructure/database/drizzle-dashboard.repository.ts, modules/dashboard/{dashboard.service.ts, dashboard.controller.ts, dashboard.module.ts, index.ts}
+- Files modified: core/ports/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts
+- **Learnings for future iterations:**
+  - Repository port pattern: define interface + Symbol token in core/ports/, implement in infrastructure/database/, bind in feature module providers with { provide: TOKEN, useClass: Impl }
+  - DashboardModule doesn't need @Global() — only ConfigModule and DatabaseModule are global
+  - Use Promise.all in service layer for parallel independent DB queries to improve performance
+  - Budget overview in old server calls budgetService.overview() which is complex; simplified to direct DB counts for dashboard summary
+  - @paperclipai/db exports budgetIncidents, budgetPolicies, projects tables alongside agents, issues, etc.
 ---
