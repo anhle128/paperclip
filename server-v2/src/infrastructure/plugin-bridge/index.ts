@@ -8,4 +8,7 @@ export {
   PLUGIN_TOOL_DISPATCHER,
   PLUGIN_EVENT_BUS,
   PLUGIN_JOB_COORDINATOR,
+  PLUGIN_REGISTRY,
+  PLUGIN_STREAM_BUS,
+  type PluginRegistry,
 } from './plugin-bridge.module.js';

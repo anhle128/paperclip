@@ -3,12 +3,14 @@ import type { Db } from '@paperclipai/db';
 import {
   pluginLoader,
   pluginLifecycleManager,
+  pluginRegistryService,
   createPluginWorkerManager,
   createPluginJobScheduler,
   pluginJobStore,
   createPluginToolDispatcher,
   createPluginEventBus,
   createPluginJobCoordinator,
+  createPluginStreamBus,
   type PluginLoader,
   type PluginLifecycleManager,
   type PluginWorkerManager,
@@ -17,6 +19,7 @@ import {
   type PluginToolDispatcher,
   type PluginEventBus,
   type PluginJobCoordinator,
+  type PluginStreamBus,
 } from '@paperclipai/server/services/plugins';
 import { DATABASE } from '../database/index.js';
 
@@ -29,6 +32,11 @@ export const PLUGIN_JOB_STORE = Symbol('PLUGIN_JOB_STORE');
 export const PLUGIN_TOOL_DISPATCHER = Symbol('PLUGIN_TOOL_DISPATCHER');
 export const PLUGIN_EVENT_BUS = Symbol('PLUGIN_EVENT_BUS');
 export const PLUGIN_JOB_COORDINATOR = Symbol('PLUGIN_JOB_COORDINATOR');
+export const PLUGIN_REGISTRY = Symbol('PLUGIN_REGISTRY');
+export const PLUGIN_STREAM_BUS = Symbol('PLUGIN_STREAM_BUS');
+
+/** Inferred return type of pluginRegistryService factory. */
+export type PluginRegistry = ReturnType<typeof pluginRegistryService>;
 
 /**
  * Global module bridging old server plugin factory functions into NestJS DI.
@@ -49,6 +57,10 @@ export const PLUGIN_JOB_COORDINATOR = Symbol('PLUGIN_JOB_COORDINATOR');
       provide: PLUGIN_WORKER_MANAGER,
       useFactory: (): PluginWorkerManager => createPluginWorkerManager(),
     },
+    {
+      provide: PLUGIN_STREAM_BUS,
+      useFactory: (): PluginStreamBus => createPluginStreamBus(),
+    },
 
     /* ---------- db-dependent factories ---------- */
     {
@@ -60,6 +72,11 @@ export const PLUGIN_JOB_COORDINATOR = Symbol('PLUGIN_JOB_COORDINATOR');
       provide: PLUGIN_LOADER,
       inject: [DATABASE],
       useFactory: (db: Db): PluginLoader => pluginLoader(db),
+    },
+    {
+      provide: PLUGIN_REGISTRY,
+      inject: [DATABASE],
+      useFactory: (db: Db): PluginRegistry => pluginRegistryService(db),
     },
     {
       provide: PLUGIN_LIFECYCLE_MANAGER,
@@ -97,6 +114,8 @@ export const PLUGIN_JOB_COORDINATOR = Symbol('PLUGIN_JOB_COORDINATOR');
     PLUGIN_TOOL_DISPATCHER,
     PLUGIN_EVENT_BUS,
     PLUGIN_JOB_COORDINATOR,
+    PLUGIN_REGISTRY,
+    PLUGIN_STREAM_BUS,
   ],
 })
 export class PluginBridgeModule {}

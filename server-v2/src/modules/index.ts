@@ -14,3 +14,4 @@ export { AssetsModule } from './assets/index.js';
 export { AgentsModule } from './agents/index.js';
 export { IssuesModule } from './issues/index.js';
 export { AccessModule } from './access/index.js';
+export { PluginsModule } from './plugins/index.js';
