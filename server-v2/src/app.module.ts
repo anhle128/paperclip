@@ -4,10 +4,10 @@ import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from './config/index.js';
 import { DatabaseModule } from './infrastructure/database/index.js';
 import { ActorGuard, HttpExceptionFilter, LoggingInterceptor } from './common/index.js';
-import { HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule } from './modules/index.js';
+import { HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule } from './modules/index.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule],
+  imports: [ConfigModule, DatabaseModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule],
   controllers: [],
   providers: [
     { provide: APP_GUARD, useClass: ActorGuard },

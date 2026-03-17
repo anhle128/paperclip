@@ -1,4 +1,4 @@
-export { COMPANY_REPO, type ICompanyRepository } from './company.repository.js';
+export { COMPANY_REPO, type ICompanyRepository, type EnrichedCompany, type CompanyStats } from './company.repository.js';
 export { AGENT_REPO, type IAgentRepository } from './agent.repository.js';
 export { ISSUE_REPO, type IIssueRepository } from './issue.repository.js';
 export { PROJECT_REPO, type IProjectRepository } from './project.repository.js';

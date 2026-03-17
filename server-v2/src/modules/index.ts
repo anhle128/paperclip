@@ -5,3 +5,4 @@ export { SidebarBadgesModule } from './sidebar-badges/index.js';
 export { GoalsModule } from './goals/index.js';
 export { ActivityModule } from './activity/index.js';
 export { LlmsModule } from './llms/index.js';
+export { CompaniesModule } from './companies/index.js';
