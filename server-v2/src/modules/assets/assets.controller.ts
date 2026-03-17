@@ -5,7 +5,7 @@ import {
   Post,
   Req,
   Res,
-  ForbiddenException,
+  UseGuards,
   BadRequestException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -16,6 +16,7 @@ import { JSDOM } from 'jsdom';
 import { createAssetImageMetadataSchema } from '@paperclipai/shared';
 import { isAllowedContentType, MAX_ATTACHMENT_BYTES } from '@paperclipai/server/attachment-types';
 
+import { CompanyMemberGuard } from '../../common/guards/company-member.guard.js';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
 import type { Actor } from '../../common/types/actor.types.js';
 import { AssetsService } from './assets.service.js';
@@ -122,21 +123,14 @@ function getActorInfo(actor: Actor) {
 export class AssetsController {
   constructor(private readonly assetsService: AssetsService) {}
 
-  private assertCompanyAccess(actor: Actor, companyId: string) {
-    if (actor.source === 'local_implicit' || actor.isInstanceAdmin) return;
-    if (!actor.companyIds?.includes(companyId)) {
-      throw new ForbiddenException('No access to this company');
-    }
-  }
-
   @Post('companies/:companyId/assets/images')
+  @UseGuards(CompanyMemberGuard)
   async uploadImage(
     @Param('companyId') companyId: string,
     @CurrentActor() actor: Actor,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    this.assertCompanyAccess(actor, companyId);
 
     try {
       await runSingleFileUpload(req, res);
@@ -214,13 +208,13 @@ export class AssetsController {
   }
 
   @Post('companies/:companyId/logo')
+  @UseGuards(CompanyMemberGuard)
   async uploadLogo(
     @Param('companyId') companyId: string,
     @CurrentActor() actor: Actor,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    this.assertCompanyAccess(actor, companyId);
 
     try {
       await runSingleFileUpload(req, res);
@@ -297,7 +291,7 @@ export class AssetsController {
     @Res() res: Response,
   ) {
     const result = await this.assetsService.getContent(assetId);
-    this.assertCompanyAccess(actor, result.asset.companyId);
+    CompanyMemberGuard.assertCompanyAccess(actor, result.asset.companyId);
 
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('Content-Length', String(result.contentLength));

@@ -8,12 +8,12 @@ import {
   Res,
   UseGuards,
   UsePipes,
-  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
 import { BoardMutationGuard } from '../../common/guards/board-mutation.guard.js';
+import { CompanyMemberGuard } from '../../common/guards/company-member.guard.js';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
 import { ZodValidationPipe } from '../../common/pipes/index.js';
 import type { Actor } from '../../common/types/actor.types.js';
@@ -35,21 +35,12 @@ import {
 export class ApprovalsController {
   constructor(private readonly approvalsService: ApprovalsService) {}
 
-  /** Asserts the actor has access to the given companyId */
-  private assertCompanyAccess(actor: Actor, companyId: string) {
-    if (actor.source === 'local_implicit' || actor.isInstanceAdmin) return;
-    if (!actor.companyIds?.includes(companyId)) {
-      throw new ForbiddenException('No access to this company');
-    }
-  }
-
   @Get('companies/:companyId/approvals')
+  @UseGuards(CompanyMemberGuard)
   list(
     @Param('companyId') companyId: string,
     @Query('status') status: string | undefined,
-    @CurrentActor() actor: Actor,
   ) {
-    this.assertCompanyAccess(actor, companyId);
     return this.approvalsService.list(companyId, status);
   }
 
@@ -59,11 +50,12 @@ export class ApprovalsController {
     @CurrentActor() actor: Actor,
   ) {
     const approval = await this.approvalsService.getById(id);
-    this.assertCompanyAccess(actor, approval.companyId);
+    CompanyMemberGuard.assertCompanyAccess(actor, approval.companyId);
     return approval;
   }
 
   @Post('companies/:companyId/approvals')
+  @UseGuards(CompanyMemberGuard)
   @UsePipes(new ZodValidationPipe(createApprovalSchema))
   async create(
     @Param('companyId') companyId: string,
@@ -71,7 +63,6 @@ export class ApprovalsController {
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
-    this.assertCompanyAccess(actor, companyId);
     const { issueIds, ...approvalInput } = dto;
     const approval = await this.approvalsService.create(
       companyId,
@@ -93,7 +84,7 @@ export class ApprovalsController {
   ) {
     const approval = await this.approvalsService.getRaw(id);
     if (!approval) throw new NotFoundException('Approval not found');
-    this.assertCompanyAccess(actor, approval.companyId);
+    CompanyMemberGuard.assertCompanyAccess(actor, approval.companyId);
     return this.approvalsService.listIssuesForApproval(id);
   }
 
@@ -142,19 +133,16 @@ export class ApprovalsController {
   }
 
   @Post('approvals/:id/resubmit')
+  @UseGuards(CompanyMemberGuard)
   @UsePipes(new ZodValidationPipe(resubmitApprovalSchema))
   async resubmit(
     @Param('id') id: string,
     @Body() dto: ResubmitApprovalDto,
     @CurrentActor() actor: Actor,
   ) {
-    // Company access check done inside service (needs to fetch approval first)
     const raw = await this.approvalsService.getRaw(id);
-    if (!raw) {
-      const { NotFoundException } = await import('@nestjs/common');
-      throw new NotFoundException('Approval not found');
-    }
-    this.assertCompanyAccess(actor, raw.companyId);
+    if (!raw) throw new NotFoundException('Approval not found');
+    CompanyMemberGuard.assertCompanyAccess(actor, raw.companyId);
     return this.approvalsService.resubmit(id, dto.payload, actor);
   }
 
@@ -164,11 +152,8 @@ export class ApprovalsController {
     @CurrentActor() actor: Actor,
   ) {
     const raw = await this.approvalsService.getRaw(id);
-    if (!raw) {
-      const { NotFoundException } = await import('@nestjs/common');
-      throw new NotFoundException('Approval not found');
-    }
-    this.assertCompanyAccess(actor, raw.companyId);
+    if (!raw) throw new NotFoundException('Approval not found');
+    CompanyMemberGuard.assertCompanyAccess(actor, raw.companyId);
     return this.approvalsService.listComments(id);
   }
 
@@ -181,11 +166,8 @@ export class ApprovalsController {
     @Res() res: Response,
   ) {
     const raw = await this.approvalsService.getRaw(id);
-    if (!raw) {
-      const { NotFoundException } = await import('@nestjs/common');
-      throw new NotFoundException('Approval not found');
-    }
-    this.assertCompanyAccess(actor, raw.companyId);
+    if (!raw) throw new NotFoundException('Approval not found');
+    CompanyMemberGuard.assertCompanyAccess(actor, raw.companyId);
     const comment = await this.approvalsService.addComment(id, dto.body, actor);
     res.status(201).json(comment);
   }
