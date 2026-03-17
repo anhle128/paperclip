@@ -1,5 +1,11 @@
 export { COMPANY_REPO, type ICompanyRepository, type EnrichedCompany, type CompanyStats } from './company.repository.js';
-export { AGENT_REPO, type IAgentRepository } from './agent.repository.js';
+export {
+  AGENT_REPO,
+  type IAgentRepository,
+  type AgentWithUrlKey,
+  type ChainOfCommandEntry,
+  type ResolveByReferenceResult,
+} from './agent.repository.js';
 export { ISSUE_REPO, type IIssueRepository } from './issue.repository.js';
 export { PROJECT_REPO, type IProjectRepository, type CreateWorkspaceInput } from './project.repository.js';
 export { GOAL_REPO, type IGoalRepository } from './goal.repository.js';

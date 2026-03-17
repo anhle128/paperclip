@@ -5,10 +5,10 @@ import { ConfigModule } from './config/index.js';
 import { DatabaseModule } from './infrastructure/database/index.js';
 import { ActorGuard, HttpExceptionFilter, LoggingInterceptor } from './common/index.js';
 import { StorageModule } from './infrastructure/storage/index.js';
-import { HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule } from './modules/index.js';
+import { HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule } from './modules/index.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, StorageModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule],
+  imports: [ConfigModule, DatabaseModule, StorageModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule],
   controllers: [],
   providers: [
     { provide: APP_GUARD, useClass: ActorGuard },

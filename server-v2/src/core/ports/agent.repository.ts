@@ -2,10 +2,31 @@ import type { Agent } from '../entities/agent.entity.js';
 
 export const AGENT_REPO = Symbol('AGENT_REPO');
 
+export interface AgentWithUrlKey extends Agent {
+  urlKey: string;
+  permissions: Record<string, unknown> & { canCreateAgents: boolean };
+}
+
+export interface ChainOfCommandEntry {
+  id: string;
+  name: string;
+  role: string;
+  title: string | null;
+}
+
+export interface ResolveByReferenceResult {
+  agent: AgentWithUrlKey | null;
+  ambiguous: boolean;
+}
+
 export interface IAgentRepository {
-  findByCompany(companyId: string): Promise<Agent[]>;
-  findById(id: string): Promise<Agent | null>;
-  create(data: Omit<Agent, 'id' | 'createdAt' | 'updatedAt'>): Promise<Agent>;
-  update(id: string, data: Partial<Agent>): Promise<Agent | null>;
-  delete(id: string): Promise<boolean>;
+  findByCompany(companyId: string, options?: { includeTerminated?: boolean }): Promise<AgentWithUrlKey[]>;
+  findById(id: string): Promise<AgentWithUrlKey | null>;
+  create(companyId: string, data: Partial<Agent>): Promise<AgentWithUrlKey>;
+  update(id: string, data: Partial<Agent>, options?: { recordRevision?: { createdByAgentId?: string | null; createdByUserId?: string | null; source?: string } }): Promise<AgentWithUrlKey | null>;
+  remove(id: string): Promise<AgentWithUrlKey | null>;
+  getChainOfCommand(agentId: string): Promise<ChainOfCommandEntry[]>;
+  resolveByReference(companyId: string, reference: string): Promise<ResolveByReferenceResult>;
+  /** Get shortname rows for collision detection */
+  getShortnameRows(companyId: string): Promise<{ id: string; name: string; status: string }[]>;
 }

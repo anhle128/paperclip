@@ -28,6 +28,11 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - selectDistinctOn([column]) in Drizzle gets one row per distinct value (useful for latest-per-group queries)
 - BoardMutationGuard in common/guards/ checks actor.type === 'board'; apply with @UseGuards(BoardMutationGuard) on mutation endpoints
 - Zod DTOs: re-export schemas from @paperclipai/shared in dto/ files; apply via @UsePipes(new ZodValidationPipe(schema))
+- StorageModule (@Global) bridges old server storage via sub-export `./storage`; inject via STORAGE_SERVICE token
+- Multer in NestJS: use raw multer.single('file') via promise wrapper for multipart uploads (more control than FileInterceptor)
+- CompanyMemberGuard: use @UseGuards(CompanyMemberGuard) for company-scoped routes; use CompanyMemberGuard.assertCompanyAccess(actor, companyId) for entity-scoped routes after fetching entity
+- Agent shortname resolution: normalizeAgentUrlKey() from @paperclipai/shared; resolveByReference handles UUID vs shortname with ambiguity detection
+- Agent CRUD auth: list/create use CompanyMemberGuard, delete uses BoardMutationGuard, update uses service-level permission checks (self/CEO/creator)
 - Old server uses mixed route paths for CRUD: /companies/:companyId/X for list+create, /X/:id for get+update+delete
 - Companies routes all under /companies/* prefix (list, stats, get, create, update, archive, delete) — no mixed paths like goals
 - Company create uses unique issuePrefix allocation with retry loop on constraint violation (companies_issue_prefix_idx)
@@ -333,4 +338,60 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - Approval comments redact body via redactCurrentUserText (OS username/homedir scrubbing)
   - approve/reject return { approval, applied } — applied=false means idempotent (already in target status)
   - Resubmit has agent-only check: requesting agent can resubmit their own, enforced via actor.agentId comparison
+---
+
+## 2026-03-17 23:05 - US-018
+- Created AssetsModule with controller, service, module, dto/ files
+- Created @Global() StorageModule in infrastructure/storage/ bridging old server's createStorageServiceFromConfig via sub-export
+- Created DrizzleAssetRepository with CRUD operations (findByCompany, findById, create, delete)
+- AssetsController serves 3 endpoints: POST /companies/:companyId/assets/images, POST /companies/:companyId/logo, GET /assets/:assetId/content
+- Upload endpoints handle multer single-file upload, SVG sanitization (DOMPurify), content-type validation
+- Logo endpoint restricts to image types only (png, jpeg, jpg, webp, gif, svg)
+- Content endpoint streams file with security headers (nosniff, CSP for SVG, cache-control)
+- Added 2 sub-exports to old server package.json: ./storage, ./attachment-types
+- Added multer, dompurify, jsdom as server-v2 dependencies
+- Files created: 9 new files (assets module + storage module + drizzle repo + DTOs)
+- Files modified: server/package.json, server-v2/package.json, app.module.ts, infrastructure/index.ts, infrastructure/database/index.ts, modules/index.ts, tasks/prd.json
+- **Learnings for future iterations:**
+  - StorageModule is @Global() like ConfigModule/DatabaseModule — any module can inject STORAGE_SERVICE
+  - Bridge old server storage via sub-export `./storage` — avoids reimplementing local-disk/S3 providers
+  - Multer in NestJS: use raw multer middleware via promise wrapper, not @nestjs/platform-express FileInterceptor (more control over error handling)
+  - SVG sanitization uses DOMPurify + JSDOM — removes event handlers, external hrefs, script/foreignObject tags
+  - Asset content serving uses @Res() for streaming — pipe readable stream directly to Express response
+  - Content-type config from `./attachment-types` sub-export provides isAllowedContentType and MAX_ATTACHMENT_BYTES
+---
+
+## 2026-03-17 23:09 - US-019
+- Created CompanyMemberGuard in common/guards/company-member.guard.ts — centralized company access authorization
+- Guard auto-extracts companyId from route params for company-scoped routes (@UseGuards(CompanyMemberGuard))
+- Static helper CompanyMemberGuard.assertCompanyAccess() for entity-scoped routes where companyId resolved after entity fetch
+- Full port of old server assertCompanyAccess logic: none→401, agent→strict companyId match, board→companyIds array check with local_implicit/instanceAdmin bypass
+- Refactored secrets, approvals, assets controllers to use centralized guard instead of duplicated private methods
+- Files created: server-v2/src/common/guards/company-member.guard.ts
+- Files modified: server-v2/src/common/guards/index.ts, modules/secrets/secrets.controller.ts, modules/approvals/approvals.controller.ts, modules/assets/assets.controller.ts
+- **Learnings for future iterations:**
+  - CompanyMemberGuard has dual usage: as NestJS guard (auto companyId from params) and static helper (manual companyId after entity lookup)
+  - Old server assertCompanyAccess handles agent actors differently from board actors: agent uses single companyId, board uses companyIds array
+  - Previous inline assertCompanyAccess in controllers was incomplete — didn't handle agent actor type (only checked companyIds)
+  - For entity-scoped routes (e.g. /secrets/:id), use CompanyMemberGuard.assertCompanyAccess(actor, entity.companyId) after fetching entity
+---
+
+## 2026-03-17 23:14 - US-020
+- Created AgentsModule with controller, service, module, dto/ files for CRUD operations
+- Created DrizzleAgentRepository with full implementation: list (with spend hydration), findById, create (name dedup, manager validation), update (cycle detection, shortname checks, config revisions), remove (cascade delete), getChainOfCommand, resolveByReference (UUID + shortname)
+- Updated IAgentRepository port with enriched types: AgentWithUrlKey, ChainOfCommandEntry, ResolveByReferenceResult
+- AgentsController serves: GET /companies/:companyId/agents (list), GET /agents/:id (get with chain of command + shortname resolution), POST /companies/:companyId/agents (create 201), PATCH /agents/:id (update with revision tracking), DELETE /agents/:id (board-only cascade delete)
+- Config redaction: board actors see full config, restricted agent actors get adapterConfig/runtimeConfig blanked to {}
+- Zod DTOs reuse createAgentSchema/updateAgentSchema from @paperclipai/shared
+- CompanyMemberGuard on list+create; BoardMutationGuard on delete; service-level auth for update (self/CEO/creator check)
+- Files created: 8 new files (agents module + drizzle repo + DTOs + barrel exports)
+- Files modified: core/ports/agent.repository.ts, core/ports/index.ts, infrastructure/database/index.ts, modules/index.ts, app.module.ts
+- **Learnings for future iterations:**
+  - Agent list route uses mixed paths: /companies/:companyId/agents for list+create, /agents/:id for get+update+delete
+  - Agent get supports shortname resolution via ?companyId= query param; returns 409 on ambiguous shortnames
+  - Agent create deduplicates names by appending suffix 2-100; agent actors cannot create directly (must use board)
+  - Agent update records config revisions (before/after snapshots) when config fields change — useful for rollback
+  - Agent remove does cascade: clear reportsTo refs, delete heartbeatRunEvents, agentTaskSessions, heartbeatRuns, agentWakeupRequests, agentApiKeys, agentRuntimeState, then agent
+  - normalizeAgentPermissions: CEO role defaults canCreateAgents=true; other roles default false
+  - hydrateAgentSpend: aggregates costEvents for current UTC month window per agent
 ---
