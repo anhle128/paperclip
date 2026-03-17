@@ -1,12 +1,19 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { type INestApplication } from '@nestjs/common';
+
 import { AppModule } from './app.module.js';
+import { APP_CONFIG, type Config } from './config/index.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app: INestApplication = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
-  await app.listen(3200);
-  console.log('server-v2 listening on http://localhost:3200');
+
+  const config = app.get<Config>(APP_CONFIG);
+  const port = config.port;
+
+  await app.listen(port);
+  console.log(`server-v2 listening on http://localhost:${port}`);
 }
 
 bootstrap();

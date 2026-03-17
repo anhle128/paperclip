@@ -1,10 +1,18 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+
 import { ConfigModule } from './config/index.js';
 import { DatabaseModule } from './infrastructure/database/index.js';
+import { ActorGuard, HttpExceptionFilter, LoggingInterceptor } from './common/index.js';
+import { HealthModule } from './modules/index.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule],
+  imports: [ConfigModule, DatabaseModule, HealthModule],
   controllers: [],
-  providers: [],
+  providers: [
+    { provide: APP_GUARD, useClass: ActorGuard },
+    { provide: APP_FILTER, useClass: HttpExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
+  ],
 })
 export class AppModule {}
