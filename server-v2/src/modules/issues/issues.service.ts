@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -11,6 +12,42 @@ import type { Actor } from '../../common/types/actor.types.js';
 import type { CreateIssueDto } from './dto/create-issue.dto.js';
 import type { UpdateIssueDto } from './dto/update-issue.dto.js';
 
+const ALL_ISSUE_STATUSES = ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled'];
+
+function assertTransition(from: string, to: string): void {
+  if (from === to) return;
+  if (!ALL_ISSUE_STATUSES.includes(to)) {
+    throw new ConflictException(`Unknown issue status: ${to}`);
+  }
+}
+
+function applyStatusSideEffects(
+  status: string | undefined,
+  existing: Issue,
+  patch: Partial<Issue>,
+): void {
+  if (!status) return;
+
+  if (status === 'in_progress' && !existing.startedAt) {
+    patch.startedAt = new Date();
+  }
+  if (status === 'done') {
+    patch.completedAt = new Date();
+  }
+  if (status === 'cancelled') {
+    patch.cancelledAt = new Date();
+  }
+  if (status !== 'done') {
+    patch.completedAt = null;
+  }
+  if (status !== 'cancelled') {
+    patch.cancelledAt = null;
+  }
+  if (status !== 'in_progress') {
+    patch.checkoutRunId = null;
+  }
+}
+
 @Injectable()
 export class IssuesService {
   constructor(
@@ -22,11 +59,7 @@ export class IssuesService {
   }
 
   async getById(id: string, actor: Actor): Promise<Issue> {
-    // Resolve identifier format (e.g. PAP-123) to UUID
-    const resolvedId = /^[A-Z]+-\d+$/i.test(id)
-      ? await this.resolveIdentifier(id) ?? id
-      : id;
-
+    const resolvedId = await this.resolveId(id);
     const issue = await this.issueRepo.findById(resolvedId);
     if (!issue) throw new NotFoundException('Issue not found');
     return issue;
@@ -40,46 +73,58 @@ export class IssuesService {
       throw new UnprocessableEntityException('in_progress issues require an assignee');
     }
 
-    return this.issueRepo.create({
+    // Validate assignees
+    if (dto.assigneeAgentId) {
+      await this.issueRepo.assertAssignableAgent(companyId, dto.assigneeAgentId);
+    }
+    if (dto.assigneeUserId) {
+      await this.issueRepo.assertAssignableUser(companyId, dto.assigneeUserId);
+    }
+
+    return this.issueRepo.createInTransaction({
       companyId,
-      projectId: dto.projectId ?? null,
-      goalId: dto.goalId ?? null,
-      parentId: dto.parentId ?? null,
-      title: dto.title,
-      description: dto.description ?? null,
-      status: dto.status ?? 'backlog',
-      priority: dto.priority ?? 'medium',
-      assigneeAgentId: dto.assigneeAgentId ?? null,
-      assigneeUserId: dto.assigneeUserId ?? null,
-      checkoutRunId: null,
-      executionRunId: null,
-      executionAgentNameKey: null,
-      executionLockedAt: null,
-      createdByAgentId: actor.type === 'agent' ? (actor.agentId ?? null) : null,
-      createdByUserId: actor.type === 'board' ? (actor.userId ?? null) : null,
-      issueNumber: null,
-      identifier: null,
-      requestDepth: dto.requestDepth ?? 0,
-      billingCode: dto.billingCode ?? null,
-      assigneeAdapterOverrides: (dto.assigneeAdapterOverrides as Record<string, unknown>) ?? null,
-      executionWorkspaceSettings: (dto.executionWorkspaceSettings as Record<string, unknown>) ?? null,
-      startedAt: dto.status === 'in_progress' ? new Date() : null,
-      completedAt: dto.status === 'done' ? new Date() : null,
-      cancelledAt: dto.status === 'cancelled' ? new Date() : null,
-      hiddenAt: null,
+      issueData: {
+        companyId,
+        projectId: dto.projectId ?? null,
+        goalId: dto.goalId ?? null,
+        parentId: dto.parentId ?? null,
+        title: dto.title,
+        description: dto.description ?? null,
+        status: dto.status ?? 'backlog',
+        priority: dto.priority ?? 'medium',
+        assigneeAgentId: dto.assigneeAgentId ?? null,
+        assigneeUserId: dto.assigneeUserId ?? null,
+        checkoutRunId: null,
+        executionRunId: null,
+        executionAgentNameKey: null,
+        executionLockedAt: null,
+        createdByAgentId: actor.type === 'agent' ? (actor.agentId ?? null) : null,
+        createdByUserId: actor.type === 'board' ? (actor.userId ?? null) : null,
+        requestDepth: dto.requestDepth ?? 0,
+        billingCode: dto.billingCode ?? null,
+        assigneeAdapterOverrides: (dto.assigneeAdapterOverrides as Record<string, unknown>) ?? null,
+        executionWorkspaceSettings: (dto.executionWorkspaceSettings as Record<string, unknown>) ?? null,
+        startedAt: dto.status === 'in_progress' ? new Date() : null,
+        completedAt: dto.status === 'done' ? new Date() : null,
+        cancelledAt: dto.status === 'cancelled' ? new Date() : null,
+        hiddenAt: null,
+      },
+      labelIds: dto.labelIds,
     });
   }
 
   async update(id: string, dto: UpdateIssueDto, _actor: Actor): Promise<Issue> {
-    // Resolve identifier format
-    const resolvedId = /^[A-Z]+-\d+$/i.test(id)
-      ? await this.resolveIdentifier(id) ?? id
-      : id;
+    const resolvedId = await this.resolveId(id);
 
     const existing = await this.issueRepo.findById(resolvedId);
     if (!existing) throw new NotFoundException('Issue not found');
 
-    const { comment: _comment, hiddenAt: hiddenAtRaw, labelIds: _labelIds, ...updateFields } = dto;
+    const { comment: _comment, hiddenAt: hiddenAtRaw, labelIds, ...updateFields } = dto;
+
+    // Validate status transition
+    if (updateFields.status) {
+      assertTransition(existing.status, updateFields.status);
+    }
 
     const patch: Partial<Issue> = { ...updateFields } as Partial<Issue>;
 
@@ -87,36 +132,7 @@ export class IssuesService {
       patch.hiddenAt = hiddenAtRaw ? new Date(hiddenAtRaw) : null;
     }
 
-    // Status side effects
-    if (patch.status) {
-      if (patch.status === 'in_progress' && !existing.startedAt) {
-        patch.startedAt = new Date();
-      }
-      if (patch.status === 'done') {
-        patch.completedAt = new Date();
-      }
-      if (patch.status === 'cancelled') {
-        patch.cancelledAt = new Date();
-      }
-      if (patch.status !== 'done') {
-        patch.completedAt = null;
-      }
-      if (patch.status !== 'cancelled') {
-        patch.cancelledAt = null;
-      }
-      if (patch.status !== 'in_progress') {
-        patch.checkoutRunId = null;
-      }
-    }
-
-    // Clear checkout on assignee change
-    const assigneeChanged =
-      (updateFields.assigneeAgentId !== undefined && updateFields.assigneeAgentId !== existing.assigneeAgentId) ||
-      (updateFields.assigneeUserId !== undefined && updateFields.assigneeUserId !== existing.assigneeUserId);
-    if (assigneeChanged) {
-      patch.checkoutRunId = null;
-    }
-
+    // Resolve next assignees
     const nextAssigneeAgentId = updateFields.assigneeAgentId !== undefined
       ? updateFields.assigneeAgentId
       : existing.assigneeAgentId;
@@ -131,22 +147,48 @@ export class IssuesService {
       throw new UnprocessableEntityException('in_progress issues require an assignee');
     }
 
-    const issue = await this.issueRepo.update(resolvedId, patch);
+    // Validate assignees if changed
+    if (updateFields.assigneeAgentId) {
+      await this.issueRepo.assertAssignableAgent(existing.companyId, updateFields.assigneeAgentId);
+    }
+    if (updateFields.assigneeUserId) {
+      await this.issueRepo.assertAssignableUser(existing.companyId, updateFields.assigneeUserId);
+    }
+
+    // Apply status side effects
+    applyStatusSideEffects(updateFields.status, existing, patch);
+
+    // Clear checkout on assignee change
+    const assigneeChanged =
+      (updateFields.assigneeAgentId !== undefined && updateFields.assigneeAgentId !== existing.assigneeAgentId) ||
+      (updateFields.assigneeUserId !== undefined && updateFields.assigneeUserId !== existing.assigneeUserId);
+    if (assigneeChanged) {
+      patch.checkoutRunId = null;
+    }
+
+    const issue = await this.issueRepo.updateInTransaction(resolvedId, existing.companyId, {
+      patch,
+      labelIds,
+    });
     if (!issue) throw new NotFoundException('Issue not found');
     return issue;
   }
 
   async remove(id: string): Promise<Issue> {
-    // Resolve identifier format
-    const resolvedId = /^[A-Z]+-\d+$/i.test(id)
-      ? await this.resolveIdentifier(id) ?? id
-      : id;
-
+    const resolvedId = await this.resolveId(id);
     const issue = await this.issueRepo.findById(resolvedId);
     if (!issue) throw new NotFoundException('Issue not found');
     const deleted = await this.issueRepo.delete(resolvedId);
     if (!deleted) throw new NotFoundException('Issue not found');
     return issue;
+  }
+
+  private async resolveId(idOrIdentifier: string): Promise<string> {
+    if (/^[A-Z]+-\d+$/i.test(idOrIdentifier)) {
+      const resolved = await this.resolveIdentifier(idOrIdentifier);
+      return resolved ?? idOrIdentifier;
+    }
+    return idOrIdentifier;
   }
 
   private async resolveIdentifier(identifier: string): Promise<string | null> {

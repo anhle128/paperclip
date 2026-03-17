@@ -16,7 +16,10 @@
     "./redaction": "./src/redaction.ts",
     "./log-redaction": "./src/log-redaction.ts",
     "./storage": "./src/storage/index.ts",
-    "./attachment-types": "./src/attachment-types.ts"
+    "./attachment-types": "./src/attachment-types.ts",
+    "./services/execution-workspace-policy": "./src/services/execution-workspace-policy.ts",
+    "./services/issue-goal-fallback": "./src/services/issue-goal-fallback.ts",
+    "./services/goals": "./src/services/goals.ts"
   },
   "publishConfig": {
     "access": "public",

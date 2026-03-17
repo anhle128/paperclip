@@ -48,6 +48,15 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - Workspace operations (create/update/remove) must maintain single-primary invariant via transactions
 - Project enrichment requires two passes: attachGoals (from projectGoals join table) then attachWorkspaces (with runtime services)
 - Old server project routes use mixed paths: /companies/:companyId/projects for list+create, /projects/:id for get+update+delete+workspaces
+- Issues list enriches with labels (issueLabels + labels join) and labelIds; old server also adds activeRun from heartbeatRuns
+- Issue identifier format: /^[A-Z]+-\d+$/i (e.g. PAP-123); resolve via findByIdentifier before get/update/delete
+- Issue status side effects: in_progress→startedAt, done→completedAt, cancelled→cancelledAt; also clear opposite timestamps on status change
+- Issue CRUD auth: list/create use CompanyMemberGuard, delete uses BoardMutationGuard, update checks checkout ownership in old server
+- Issue create uses transactional createInTransaction: generates issueNumber/identifier via company.issueCounter increment, resolves goal fallback, syncs labels, resolves execution workspace settings from project
+- Issue update uses transactional updateInTransaction: resolves goal fallback via resolveNextIssueGoalId, syncs labels (full replacement)
+- Goal fallback: resolveIssueGoalId (create) / resolveNextIssueGoalId (update) from old server sub-export `./services/issue-goal-fallback`
+- Assignee validation: assertAssignableAgent checks agent exists, same company, not pending_approval/terminated; assertAssignableUser checks active company membership
+- Execution workspace settings fallback: if not provided on create and projectId set, derives from project's executionWorkspacePolicy via defaultIssueExecutionWorkspaceSettingsForProject
 
 ---
 
@@ -433,4 +442,32 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - PAPERCLIP_SECRETS_STRICT_MODE env var controls strict secrets validation mode
   - Test-environment endpoint uses CompanyMemberGuard (same assertCompanyAccess as old server assertCanReadConfigurations)
   - Adapter test returns AdapterEnvironmentTestResult type from @paperclipai/adapter-utils
+---
+
+## 2026-03-17 23:35 - US-023
+- Created Issues module with CRUD and list operations
+- Files created: server-v2/src/modules/issues/ (controller, service, module, dto/, index)
+- Files modified: core/ports/issue.repository.ts (added IssueListFilters), infrastructure/database/drizzle-issue.repository.ts (added filtering, label enrichment), app.module.ts, modules/index.ts
+- **Learnings for future iterations:**
+  - Issue list filters support comma-separated statuses (e.g. "todo,in_progress") via split+inArray
+  - DrizzleIssueRepository.withIssueLabels enriches issues with labels array and labelIds from issueLabels+labels join
+  - Old server issue create generates issueNumber/identifier via company issueCounter increment in transaction — simplified in v2 service (relies on DB defaults or later stories)
+  - Update strips `comment`, `hiddenAt`, `labelIds` from DTO before passing to repository (comment handling deferred to US-024)
+  - escapeLikePattern needed for ILIKE search to handle special chars (\, %, _)
+---
+
+## 2026-03-17 23:44 - US-024
+- Added status machine, assignment validation, goal fallback, label sync, and issue number generation to Issues module
+- Added 3 sub-exports to old server package.json: ./services/execution-workspace-policy, ./services/issue-goal-fallback, ./services/goals
+- Updated IIssueRepository port with new methods: createInTransaction, updateInTransaction, assertAssignableAgent, assertAssignableUser, getDefaultCompanyGoal, getProjectExecutionWorkspacePolicy
+- Updated DrizzleIssueRepository with full transactional create (issue number gen, goal fallback, execution workspace settings, label sync) and transactional update (goal fallback, label sync)
+- Updated IssuesService with status transition validation (assertTransition), status side effects (applyStatusSideEffects), assignee validation, and assignee change checkout clearing
+- Files modified: server/package.json, core/ports/issue.repository.ts, infrastructure/database/drizzle-issue.repository.ts, modules/issues/issues.service.ts, tasks/prd.json
+- **Learnings for future iterations:**
+  - createInTransaction pattern: wrap issue number generation, goal fallback, execution workspace settings resolution, and label sync in single DB transaction
+  - Goal fallback uses pure functions from old server: resolveIssueGoalId (create path) and resolveNextIssueGoalId (update path — preserves current values when fields not in patch)
+  - getDefaultCompanyGoal has 3-tier fallback: active root goal → any root goal → any company-level goal (ordered by createdAt)
+  - assertTransition validates target status is in ALL_ISSUE_STATUSES list; no transition restrictions (any→any allowed)
+  - Execution workspace settings auto-derived from project's executionWorkspacePolicy when not explicitly provided on create
+  - Label sync is full-replacement semantics: delete all existing, insert new (deduped); validation checks all labelIds exist in company
 ---

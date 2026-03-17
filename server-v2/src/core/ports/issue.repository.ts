@@ -12,6 +12,17 @@ export interface IssueListFilters {
   q?: string;
 }
 
+export interface IssueCreateTransactionData {
+  companyId: string;
+  issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'issueNumber' | 'identifier'>;
+  labelIds?: string[];
+}
+
+export interface IssueUpdateTransactionData {
+  patch: Partial<Issue>;
+  labelIds?: string[];
+}
+
 export interface IIssueRepository {
   findByCompany(companyId: string, filters?: IssueListFilters): Promise<Issue[]>;
   findById(id: string): Promise<Issue | null>;
@@ -19,4 +30,22 @@ export interface IIssueRepository {
   create(data: Omit<Issue, 'id' | 'createdAt' | 'updatedAt'>): Promise<Issue>;
   update(id: string, data: Partial<Issue>): Promise<Issue | null>;
   delete(id: string): Promise<boolean>;
+
+  /** Transactional create: generates issue number, resolves goal, syncs labels */
+  createInTransaction(data: IssueCreateTransactionData): Promise<Issue>;
+
+  /** Transactional update: resolves goal, syncs labels */
+  updateInTransaction(id: string, companyId: string, data: IssueUpdateTransactionData): Promise<Issue | null>;
+
+  /** Validate agent is assignable (exists, same company, not pending_approval/terminated) */
+  assertAssignableAgent(companyId: string, agentId: string): Promise<void>;
+
+  /** Validate user is an active company member */
+  assertAssignableUser(companyId: string, userId: string): Promise<void>;
+
+  /** Get default company goal for fallback */
+  getDefaultCompanyGoal(companyId: string): Promise<{ id: string } | null>;
+
+  /** Get project execution workspace policy */
+  getProjectExecutionWorkspacePolicy(projectId: string, companyId: string): Promise<unknown>;
 }
