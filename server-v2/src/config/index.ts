@@ -1,2 +1,1 @@
-// Config barrel export
-// Config module will be added here
+export { ConfigModule, APP_CONFIG, type Config } from './config.module.js';

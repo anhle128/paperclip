@@ -1,24 +1,25 @@
-import { Global, Module, type OnModuleDestroy } from '@nestjs/common';
+import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { createDb, type Db } from '@paperclipai/db';
+import { APP_CONFIG, type Config } from '../../config/index.js';
 
 /** Injection token for the Drizzle database instance. */
 export const DATABASE = Symbol('DATABASE');
 
 /**
  * Global database module that provides the Drizzle Db instance via DI.
- * Connection string is resolved from DATABASE_URL env var (same resolution
- * order as old server config.ts: env var → config file → embedded PG fallback).
+ * Connection string is resolved from the Config module (databaseUrl field).
  */
 @Global()
 @Module({
   providers: [
     {
       provide: DATABASE,
-      useFactory: (): Db => {
-        const url = process.env.DATABASE_URL;
+      inject: [APP_CONFIG],
+      useFactory: (config: Config): Db => {
+        const url = config.databaseUrl;
         if (!url) {
           throw new Error(
-            'DATABASE_URL is not set. Provide it via environment variable or config file.',
+            'Database URL is not set. Provide it via DATABASE_URL env var or config file.',
           );
         }
         return createDb(url);
