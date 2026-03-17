@@ -6,7 +6,13 @@ export { GOAL_REPO, type IGoalRepository } from './goal.repository.js';
 export { APPROVAL_REPO, type IApprovalRepository } from './approval.repository.js';
 export { COST_REPO, type ICostRepository } from './cost.repository.js';
 export { ASSET_REPO, type IAssetRepository } from './asset.repository.js';
-export { ACTIVITY_REPO, type IActivityRepository } from './activity.repository.js';
+export {
+  ACTIVITY_REPO,
+  type IActivityRepository,
+  type ActivityFilters,
+  type RunSummary,
+  type IssueSummary,
+} from './activity.repository.js';
 export {
   DASHBOARD_REPO,
   type IDashboardRepository,
