@@ -2,3 +2,4 @@
 export { HealthModule } from './health/index.js';
 export { DashboardModule } from './dashboard/index.js';
 export { SidebarBadgesModule } from './sidebar-badges/index.js';
+export { GoalsModule } from './goals/index.js';
