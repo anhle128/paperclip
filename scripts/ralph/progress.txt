@@ -65,6 +65,9 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - adoptStaleCheckoutRun: checks heartbeatRuns table for terminal/missing run before adopting stale locks
 - Issue attachment routes use mixed paths: /issues/:id/attachments (list), /companies/:companyId/issues/:issueId/attachments (upload), /attachments/:id/content (download), /attachments/:id (delete)
 - shouldWakeAssigneeOnCheckout: returns false only when agent checks out itself with a valid runId
+- Permission-gated routes: use assertCompanyPermission pattern in service layer (hasPermission for agents, canUser for board users, bypass for local_implicit)
+- When controller exceeds 200 LOC, split into separate controller files (e.g., access-membership.controller.ts) registered in same module
+- Repo delegation pattern: main repo instantiates sub-repo in constructor and delegates method calls (alternative to useFactory composition)
 
 ---
 
@@ -519,4 +522,37 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - Skills routes are public (no auth) — use @Public() decorator
   - Invite accept endpoint handles both bootstrap_ceo and company_join invite types
   - Request base URL extraction needs `x-forwarded-proto` and `x-forwarded-host` header support
+---
+
+## 2026-03-18 00:30 - US-027
+- Created MembershipService with join request management (list, approve, reject), API key claiming, member listing, and permission updates
+- Created AccessMembershipController with routes: GET/POST join-requests, POST claim-api-key, GET members, PATCH member permissions
+- Extended IAccessRepository with membership, permission, instance admin, user company access, and agent API key operations
+- Split DrizzleAccessRepository: invite/join-request ops in main file, membership/permissions/keys in drizzle-access-membership.repository.ts (composed via delegation)
+- Created membership DTOs re-exporting schemas from @paperclipai/shared
+- Files created: membership.service.ts, access-membership.controller.ts, drizzle-access-membership.repository.ts, membership.dto.ts
+- Files modified: access.repository.ts, drizzle-access.repository.ts, access.module.ts, dto/index.ts, services/index.ts, access/index.ts
+- **Learnings for future iterations:**
+  - Feature modules can bind repos from other modules locally (AGENT_REPO, ACTIVITY_REPO in AccessModule providers)
+  - When repository file exceeds 200 LOC, split into a delegation pattern: main repo composes sub-repo via constructor instantiation
+  - grantsFromDefaults and resolveJoinRequestAgentManagerId are module-private utils, not shared — reimplement in service
+  - assertCompanyPermission pattern: check company access first, then check specific permission via hasPermission/canUser
+  - notifyHireApproved depends on adapter bridge (US-029+) — left as TODO comment for now
+---
+
+## 2026-03-18 00:37 - US-028
+- Implemented role service and board claim flow for access module
+- Created board-claim.service.ts: in-memory challenge lifecycle (initialize, inspect, claim), deployment mode awareness, DB transaction for ownership transfer
+- Created role.service.ts: instance admin promote/demote, user company access list/set, assertInstanceAdmin guard logic
+- Wired board-claim routes in AccessController: GET /board-claim/:token (public), POST /board-claim/:token/claim (authenticated)
+- Wired role/admin routes in AccessMembershipController: promote/demote instance admin, list/set user company access
+- Updated access.module.ts with BoardClaimService, RoleService providers and exports
+- Updated services/index.ts barrel exports
+- Files created: board-claim.service.ts, role.service.ts
+- Files modified: access.controller.ts, access-membership.controller.ts, access.module.ts, services/index.ts
+- **Learnings for future iterations:**
+  - Board claim uses in-memory state (not DB) for challenge — scoped to single service instance
+  - Board claim only activates in "authenticated" deployment mode when only local-board admin exists
+  - Instance admin guard pattern: local_implicit always passes, otherwise check isInstanceAdmin via repo
+  - Board claim claim() performs a DB transaction: promote user → remove local-board → add owner membership to all companies
 ---

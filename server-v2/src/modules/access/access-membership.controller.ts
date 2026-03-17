@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   UseGuards,
@@ -18,15 +19,20 @@ import { Public } from '../../common/decorators/public.decorator.js';
 import { ZodValidationPipe } from '../../common/pipes/index.js';
 import type { Actor } from '../../common/types/actor.types.js';
 import { MembershipService } from './services/membership.service.js';
+import { RoleService } from './services/role.service.js';
 import {
   listJoinRequestsQuerySchema,
   claimJoinRequestApiKeySchema,
   updateMemberPermissionsSchema,
+  updateUserCompanyAccessSchema,
 } from './dto/index.js';
 
 @Controller()
 export class AccessMembershipController {
-  constructor(private readonly membershipService: MembershipService) {}
+  constructor(
+    private readonly membershipService: MembershipService,
+    private readonly roleService: RoleService,
+  ) {}
 
   // ── Join request management ────────────────────────────────────────
 
@@ -94,5 +100,45 @@ export class AccessMembershipController {
     @CurrentActor() actor: Actor,
   ) {
     return this.membershipService.updateMemberPermissions(companyId, memberId, body.grants ?? [], actor);
+  }
+
+  // ── Instance admin management ──────────────────────────────────────
+
+  @Post('admin/users/:userId/promote-instance-admin')
+  async promoteInstanceAdmin(
+    @Param('userId') userId: string,
+    @CurrentActor() actor: Actor,
+    @Res() res: Response,
+  ) {
+    const result = await this.roleService.promoteInstanceAdmin(userId, actor);
+    res.status(201).json(result);
+  }
+
+  @Post('admin/users/:userId/demote-instance-admin')
+  async demoteInstanceAdmin(
+    @Param('userId') userId: string,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.roleService.demoteInstanceAdmin(userId, actor);
+  }
+
+  // ── User company access management ────────────────────────────────
+
+  @Get('admin/users/:userId/company-access')
+  async listUserCompanyAccess(
+    @Param('userId') userId: string,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.roleService.listUserCompanyAccess(userId, actor);
+  }
+
+  @Put('admin/users/:userId/company-access')
+  @UsePipes(new ZodValidationPipe(updateUserCompanyAccessSchema))
+  async setUserCompanyAccess(
+    @Param('userId') userId: string,
+    @Body() body: { companyIds?: string[] },
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.roleService.setUserCompanyAccess(userId, body.companyIds ?? [], actor);
   }
 }

@@ -18,6 +18,7 @@ import { Public } from '../../common/decorators/public.decorator.js';
 import { ZodValidationPipe } from '../../common/pipes/index.js';
 import type { Actor } from '../../common/types/actor.types.js';
 import { InviteService } from './services/invite.service.js';
+import { BoardClaimService } from './services/board-claim.service.js';
 import { createCompanyInviteSchema, createOpenClawInvitePromptSchema, acceptInviteSchema } from './dto/index.js';
 import { requestBaseUrl, requestIp } from './utils/index.js';
 import { SkillsService } from './services/skills.service.js';
@@ -27,6 +28,7 @@ export class AccessController {
   constructor(
     private readonly inviteService: InviteService,
     private readonly skillsService: SkillsService,
+    private readonly boardClaimService: BoardClaimService,
   ) {}
 
   // ── Skills routes (public, no auth) ──────────────────────────────
@@ -142,5 +144,32 @@ export class AccessController {
     @CurrentActor() actor: Actor,
   ) {
     return this.inviteService.revokeInvite(inviteId, actor);
+  }
+
+  // ── Board claim ────────────────────────────────────────────────
+
+  @Public()
+  @Get('board-claim/:token')
+  inspectBoardClaim(
+    @Param('token') token: string,
+    @Query('code') code: string | undefined,
+  ) {
+    return this.boardClaimService.inspect(token.trim(), code?.trim());
+  }
+
+  @Post('board-claim/:token/claim')
+  async claimBoard(
+    @Param('token') token: string,
+    @Body() body: { code?: string },
+    @CurrentActor() actor: Actor,
+    @Res() res: Response,
+  ) {
+    if (actor.type !== 'board' || actor.source !== 'session' || !actor.userId) {
+      res.status(401).json({ error: 'Sign in before claiming board ownership' });
+      return;
+    }
+    const code = typeof body.code === 'string' ? body.code.trim() : undefined;
+    const result = await this.boardClaimService.claim(token.trim(), code, actor.userId);
+    res.json(result);
   }
 }
