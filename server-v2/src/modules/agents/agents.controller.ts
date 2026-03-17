@@ -22,6 +22,7 @@ import { AgentsService } from './agents.service.js';
 import { createAgentSchema, type CreateAgentDto } from './dto/create-agent.dto.js';
 import { updateAgentSchema, type UpdateAgentDto } from './dto/update-agent.dto.js';
 import { createAgentHireSchema, type HireAgentDto } from './dto/hire-agent.dto.js';
+import { testAdapterEnvironmentSchema, type TestAdapterEnvironmentDto } from './dto/test-adapter-environment.dto.js';
 
 @Controller()
 export class AgentsController {
@@ -101,6 +102,25 @@ export class AgentsController {
   @UseGuards(BoardMutationGuard)
   terminate(@Param('id') id: string) {
     return this.agentsService.terminate(id);
+  }
+
+  /** List available models for an adapter type */
+  @Get('companies/:companyId/adapters/:type/models')
+  @UseGuards(CompanyMemberGuard)
+  listAdapterModels(@Param('type') type: string) {
+    return this.agentsService.listAdapterModels(type);
+  }
+
+  /** Test adapter environment — validates adapter config works */
+  @Post('companies/:companyId/adapters/:type/test-environment')
+  @UseGuards(CompanyMemberGuard)
+  @UsePipes(new ZodValidationPipe(testAdapterEnvironmentSchema))
+  testAdapterEnvironment(
+    @Param('companyId') companyId: string,
+    @Param('type') type: string,
+    @Body() dto: TestAdapterEnvironmentDto,
+  ) {
+    return this.agentsService.testAdapterEnvironment(companyId, type, dto);
   }
 
   @Delete('agents/:id')

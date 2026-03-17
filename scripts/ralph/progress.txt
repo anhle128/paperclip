@@ -276,6 +276,8 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - For modules with complex crypto/provider logic (secrets, auth), bridge entire old server service factory rather than reimplementing
 - Actor type uses isInstanceAdmin (not instanceAdmin) — always check actor.types.ts
 - Old server sub-exports for redaction: `./redaction` → redactEventPayload, `./log-redaction` → redactCurrentUserText
+- Old server `./adapters` sub-export: findServerAdapter, listAdapterModels, listServerAdapters for adapter registry access
+- SecretsService exposes normalizeAdapterConfigForPersistence/resolveAdapterConfigForRuntime for adapter config workflows
 - Approval state machine: pending → approved/rejected, pending → revision_requested → (resubmit) → pending; resolve uses updateWhereStatus for race safety
 - Approvals routes use mixed paths: /companies/:companyId/approvals for list+create, /approvals/:id/* for everything else
 - approve/reject endpoints use BoardMutationGuard; resubmit/comments use assertCompanyAccess (no board required)
@@ -414,4 +416,21 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - activatePendingApproval transitions pending_approval → idle; no-op if already in different status
   - parseSourceIssueIds deduplicates sourceIssueId + sourceIssueIds into single array
   - Heartbeat cancellation on pause/terminate deferred to US-031 (heartbeat service not yet wired)
+---
+
+## 2026-03-17 23:28 - US-022
+- Added adapter models and test-environment endpoints to AgentsController
+- Bridged findServerAdapter() and listAdapterModels() from old server via existing `./adapters` sub-export
+- Added normalizeAdapterConfigForPersistence and resolveAdapterConfigForRuntime to SecretsService (delegates to bridged old server secretService)
+- Test-environment flow: normalize config → resolve secrets → call adapter.testEnvironment()
+- Wired SecretsModule into AgentsModule for secret resolution during adapter tests
+- Created test-adapter-environment.dto.ts reusing testAdapterEnvironmentSchema from @paperclipai/shared
+- Files created: server-v2/src/modules/agents/dto/test-adapter-environment.dto.ts
+- Files modified: agents.controller.ts, agents.service.ts, agents.module.ts, dto/index.ts, secrets/secrets.service.ts, tasks/prd.json
+- **Learnings for future iterations:**
+  - Old server `./adapters` sub-export provides findServerAdapter, listAdapterModels, listServerAdapters — no need for new adapter registry
+  - SecretsService bridges normalizeAdapterConfigForPersistence/resolveAdapterConfigForRuntime from old server secretService factory
+  - PAPERCLIP_SECRETS_STRICT_MODE env var controls strict secrets validation mode
+  - Test-environment endpoint uses CompanyMemberGuard (same assertCompanyAccess as old server assertCanReadConfigurations)
+  - Adapter test returns AdapterEnvironmentTestResult type from @paperclipai/adapter-utils
 ---

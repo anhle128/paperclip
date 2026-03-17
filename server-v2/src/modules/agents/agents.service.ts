@@ -10,11 +10,14 @@ import {
 import { AGENT_REPO, type IAgentRepository, type AgentWithUrlKey } from '../../core/ports/agent.repository.js';
 import { COMPANY_REPO, type ICompanyRepository } from '../../core/ports/company.repository.js';
 import { ApprovalsService } from '../approvals/approvals.service.js';
+import { SecretsService } from '../secrets/secrets.service.js';
 import { redactEventPayload } from '@paperclipai/server/redaction';
+import { findServerAdapter, listAdapterModels } from '@paperclipai/server/adapters';
 import type { Actor } from '../../common/types/actor.types.js';
 import type { CreateAgentDto } from './dto/create-agent.dto.js';
 import type { UpdateAgentDto } from './dto/update-agent.dto.js';
 import type { HireAgentDto } from './dto/hire-agent.dto.js';
+import type { TestAdapterEnvironmentDto } from './dto/test-adapter-environment.dto.js';
 
 /** Redact adapter/runtime config for agents that lack read permissions */
 function redactForRestrictedView(agent: AgentWithUrlKey): AgentWithUrlKey {
@@ -52,10 +55,13 @@ function parseSourceIssueIds(dto: HireAgentDto): string[] {
 
 @Injectable()
 export class AgentsService {
+  private readonly strictSecretsMode = process.env.PAPERCLIP_SECRETS_STRICT_MODE === 'true';
+
   constructor(
     @Inject(AGENT_REPO) private readonly agentRepo: IAgentRepository,
     @Inject(COMPANY_REPO) private readonly companyRepo: ICompanyRepository,
     private readonly approvalsService: ApprovalsService,
+    private readonly secretsService: SecretsService,
   ) {}
 
   /** Check if actor can read agent configurations for a company */
@@ -300,5 +306,39 @@ export class AgentsService {
   /** Activate agent after hire approval — called by approval workflow */
   async activatePendingApproval(id: string): Promise<AgentWithUrlKey | null> {
     return this.agentRepo.activatePendingApproval(id);
+  }
+
+  /** List adapter models for a given adapter type */
+  async listAdapterModels(type: string): Promise<{ id: string; label: string }[]> {
+    return listAdapterModels(type);
+  }
+
+  /** Test adapter environment — normalizes config via secrets, invokes adapter testEnvironment() */
+  async testAdapterEnvironment(
+    companyId: string,
+    adapterType: string,
+    dto: TestAdapterEnvironmentDto,
+  ) {
+    const adapter = findServerAdapter(adapterType);
+    if (!adapter) {
+      throw new NotFoundException(`Unknown adapter type: ${adapterType}`);
+    }
+
+    const inputAdapterConfig = (dto.adapterConfig ?? {}) as Record<string, unknown>;
+    const normalizedAdapterConfig = await this.secretsService.normalizeAdapterConfigForPersistence(
+      companyId,
+      inputAdapterConfig,
+      { strictMode: this.strictSecretsMode },
+    );
+    const { config: runtimeAdapterConfig } = await this.secretsService.resolveAdapterConfigForRuntime(
+      companyId,
+      normalizedAdapterConfig,
+    );
+
+    return adapter.testEnvironment({
+      companyId,
+      adapterType,
+      config: runtimeAdapterConfig,
+    });
   }
 }

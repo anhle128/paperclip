@@ -98,4 +98,21 @@ export class SecretsService {
   getById(secretId: string) {
     return this.svc.getById(secretId);
   }
+
+  /** Normalize adapter config for persistence (resolve secret refs) */
+  normalizeAdapterConfigForPersistence(
+    companyId: string,
+    adapterConfig: Record<string, unknown>,
+    opts?: { strictMode?: boolean },
+  ) {
+    return this.svc.normalizeAdapterConfigForPersistence(companyId, adapterConfig, opts);
+  }
+
+  /** Resolve adapter config for runtime (decrypt secret values) */
+  resolveAdapterConfigForRuntime(
+    companyId: string,
+    adapterConfig: Record<string, unknown>,
+  ): Promise<{ config: Record<string, unknown>; secretKeys: Set<string> }> {
+    return this.svc.resolveAdapterConfigForRuntime(companyId, adapterConfig);
+  }
 }
