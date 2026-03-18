@@ -34,7 +34,9 @@
     "./routes/approvals": "./src/routes/approvals.ts",
     "./middleware": "./src/middleware/index.ts",
     "./adapters/codex-models": "./src/adapters/codex-models.ts",
-    "./adapters/cursor-models": "./src/adapters/cursor-models.ts"
+    "./adapters/cursor-models": "./src/adapters/cursor-models.ts",
+    "./middleware/private-hostname-guard": "./src/middleware/private-hostname-guard.ts",
+    "./errors": "./src/errors.ts"
   },
   "publishConfig": {
     "access": "public",
