@@ -8,10 +8,12 @@ import { IssuesController } from './issues.controller.js';
 import { IssuesCheckoutController } from './issues-checkout.controller.js';
 import { IssuesAttachmentController } from './issues-attachment.controller.js';
 import { IssuesLabelsController } from './issues-labels.controller.js';
+import { IssuesDocumentsController } from './issues-documents.controller.js';
 import { IssuesService } from './issues.service.js';
 import { IssuesCheckoutService } from './issues-checkout.service.js';
 import { IssuesAttachmentService } from './issues-attachment.service.js';
 import { IssuesLabelsService } from './issues-labels.service.js';
+import { IssuesDocumentsService } from './issues-documents.service.js';
 
 /**
  * Composite provider that delegates to three separate repository classes.
@@ -51,7 +53,7 @@ const issueRepoProvider = {
 };
 
 @Module({
-  controllers: [IssuesController, IssuesCheckoutController, IssuesAttachmentController, IssuesLabelsController],
+  controllers: [IssuesController, IssuesCheckoutController, IssuesAttachmentController, IssuesLabelsController, IssuesDocumentsController],
   providers: [
     DrizzleIssueRepository,
     DrizzleIssueCheckoutRepository,
@@ -61,7 +63,8 @@ const issueRepoProvider = {
     IssuesCheckoutService,
     IssuesAttachmentService,
     IssuesLabelsService,
+    IssuesDocumentsService,
   ],
-  exports: [IssuesService, IssuesCheckoutService, IssuesAttachmentService, IssuesLabelsService],
+  exports: [IssuesService, IssuesCheckoutService, IssuesAttachmentService, IssuesLabelsService, IssuesDocumentsService],
 })
 export class IssuesModule {}
