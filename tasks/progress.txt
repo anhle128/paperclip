@@ -46,6 +46,7 @@
 - Extract controller utility functions to `*.utils.ts` for direct unit testing without HTTP integration
 - Sub-exports added to server/package.json: `./services/heartbeat-run-summary`, `./home-paths`, `./ui-branding`, `./services/projects`, `./adapters/utils`, `./services/plugin-dev-watcher`, `./services/plugin-worker-manager`
 - `@paperclipai/adapter-utils/server-utils` is a direct package import — no server sub-export needed
+- Sub-exports added to server/package.json: `./storage/local-disk-provider`, `./storage/service` for direct storage provider/service test imports
 
 ---
 
@@ -478,4 +479,24 @@
   - `@paperclipai/adapter-utils/server-utils` already works as a package import — no sub-export needed in server/package.json
   - workspace-runtime tests create real git repos and HTTP servers — no mocking, tests full integration
   - paperclip-env test manipulates process.env directly — afterEach cleanup restores originals
+---
+
+## 2026-03-18 14:54 - US-059
+- Adapted 7 remaining test files (batch 3) from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/storage-local-provider.test.ts` — tests createLocalDiskStorageProvider + createStorageService round-trip, cross-company access block, idempotent delete
+  - `server-v2/src/__tests__/openclaw-invite-prompt-route.test.ts` — tests NestJS InviteService.createInvite with mock IAccessRepository for openclaw agent-only invite creation
+  - `server-v2/src/__tests__/codex-local-execute.test.ts` — tests execute with worktree-isolated CODEX_HOME, shared auth/config symlinks, explicit override
+  - `server-v2/src/__tests__/codex-local-skill-injection.test.ts` — tests ensureCodexSkillsInjected symlink repair and custom skill preservation
+  - `server-v2/src/__tests__/cursor-local-execute.test.ts` — tests execute with paperclip env var injection, prompt note, --mode flag
+  - `server-v2/src/__tests__/cursor-local-skill-injection.test.ts` — tests ensureCursorSkillsInjected linking, preservation, and failure logging
+  - `server-v2/src/__tests__/gemini-local-execute.test.ts` — tests execute with prompt as final arg, --approval-mode yolo, paperclip env vars
+- Files modified:
+  - `server/package.json` — added sub-exports for `./storage/local-disk-provider` and `./storage/service`
+- 18 tests passing across 7 files
+- **Learnings for future iterations:**
+  - All adapter execute/skill-injection tests are pure function tests — no NestJS test helper needed, import from `@paperclipai/adapter-*` packages directly
+  - Storage test imports need separate sub-exports for `local-disk-provider` and `service` (the existing `./storage` export only provides the config-based factory)
+  - openclaw-invite-prompt-route adapted from Express integration test to NestJS InviteService unit test — permission logic (CEO check, board invite permission) is now handled by NestJS guards, not route handler
+  - Sub-exports added to server/package.json: `./storage/local-disk-provider`, `./storage/service`
 ---
