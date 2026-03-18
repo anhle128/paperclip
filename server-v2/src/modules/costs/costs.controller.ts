@@ -10,8 +10,6 @@ import {
   Res,
   UseGuards,
   UsePipes,
-  BadRequestException,
-  NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -20,8 +18,8 @@ import { BoardMutationGuard } from '../../common/guards/board-mutation.guard.js'
 import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
 import { ZodValidationPipe } from '../../common/pipes/index.js';
 import type { Actor } from '../../common/types/actor.types.js';
-import type { CostDateRange } from '../../core/ports/index.js';
 import { CostsService } from './costs.service.js';
+import { parseDateRange, parseLimit } from './costs.utils.js';
 import {
   createCostEventSchema,
   createFinanceEventSchema,
@@ -29,26 +27,6 @@ import {
   resolveBudgetIncidentSchema,
   updateBudgetSchema,
 } from './dto/index.js';
-
-function parseDateRange(query: Record<string, unknown>): CostDateRange | undefined {
-  const fromRaw = query.from as string | undefined;
-  const toRaw = query.to as string | undefined;
-  const from = fromRaw ? new Date(fromRaw) : undefined;
-  const to = toRaw ? new Date(toRaw) : undefined;
-  if (from && isNaN(from.getTime())) throw new BadRequestException("invalid 'from' date");
-  if (to && isNaN(to.getTime())) throw new BadRequestException("invalid 'to' date");
-  return (from || to) ? { from, to } : undefined;
-}
-
-function parseLimit(query: Record<string, unknown>): number {
-  const raw = query.limit as string | undefined;
-  if (!raw) return 100;
-  const limit = Number.parseInt(raw, 10);
-  if (!Number.isFinite(limit) || limit <= 0 || limit > 500) {
-    throw new BadRequestException("invalid 'limit' value");
-  }
-  return limit;
-}
 
 @Controller()
 export class CostsController {

@@ -36,7 +36,8 @@
     "./adapters/codex-models": "./src/adapters/codex-models.ts",
     "./adapters/cursor-models": "./src/adapters/cursor-models.ts",
     "./middleware/private-hostname-guard": "./src/middleware/private-hostname-guard.ts",
-    "./errors": "./src/errors.ts"
+    "./errors": "./src/errors.ts",
+    "./services/companies": "./src/services/companies.ts"
   },
   "publishConfig": {
     "access": "public",
