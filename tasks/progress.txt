@@ -12,6 +12,21 @@
 - Old server service factories (heartbeatService, agentService) can be bridged via sub-exports in server/package.json `exports` field
 - `logActivity` from `@paperclipai/server/services/activity-log` for direct DB activity logging (matches old server pattern)
 - When return types reference unexported internal types (e.g. agent-permissions.ts), add explicit `Promise<Record<string, unknown>>` annotation to avoid TS2742
+- `@paperclipai/adapter-claude-local` must be added as dependency in server-v2/package.json for `runClaudeLogin` import
+- Extract lifecycle methods (wakeup, heartbeat invoke, claude-login) into separate `agents-lifecycle.service.ts` to keep files under 200 lines
+- For entity-scoped routes without :companyId param, service returns entity + companyId, controller calls `CompanyMemberGuard.assertCompanyAccess()` statically
+- `redactCurrentUserValue` from `@paperclipai/server/log-redaction` for redacting user-identifiable data in heartbeat runs/events
+- Import DB schema tables from `@paperclipai/db` (not `@paperclipai/db/schema`) — schema is re-exported from index
+- `issueService` from `@paperclipai/server/services/issues` for issue resolution by id/identifier
+- `logActivity` actorType must be `'agent' | 'user'` (not raw `actor.type`); map with `actor.type === 'agent' ? 'agent' : 'user'`
+- For entity-scoped DELETE routes (no :companyId param), fetch entity first → `CompanyMemberGuard.assertCompanyAccess()` → then delete (matches old server flow)
+- `deriveAgentUrlKey` from `@paperclipai/shared/agent-url-key` for generating URL-safe agent keys
+- Old server factory services (e.g. `documentService(db)`) should be reimplemented as NestJS @Injectable classes, not imported via sub-exports
+- `upsertIssueDocumentSchema` and `issueDocumentKeySchema` from `@paperclipai/shared` for document validation
+- Drizzle `.then()` callbacks cause implicit `any` in strict TS mode — use `await` + `rows[0] ?? null` instead
+- `addIssueCommentSchema` from `@paperclipai/shared` validates comment body + optional reopen/interrupt flags
+- Old server `companyPortabilityService` helper functions (YAML rendering, config normalization, default pruning) are pure functions — copy verbatim into NestJS helpers
+- AGENT_REPO can be provided in any module via `{ provide: AGENT_REPO, useClass: DrizzleAgentRepository }` without importing AgentsModule
 
 ---
 
@@ -61,4 +76,181 @@
   - `updatePermissions` return type references internal `agent-permissions.ts` — explicit `Promise<Record<string, unknown>>` annotation needed
   - `assertCanManageInstructionsPath` checks board type, self-agent, or chain-of-command ancestry
   - Instructions path resolution: absolute paths pass through, relative paths resolve against adapterConfig.cwd
+---
+
+## 2026-03-18 12:38 - US-039
+- Added API key CRUD endpoints to agents-runtime controller and service
+- Files modified:
+  - `server-v2/src/modules/agents/agents-runtime.controller.ts` — added GET/POST/DELETE key routes with BoardMutationGuard
+  - `server-v2/src/modules/agents/agents-runtime.service.ts` — added listKeys, createKey, revokeKey service methods
+- Routes: GET agents/:id/keys, POST agents/:id/keys (201), DELETE agents/:id/keys/:keyId (200)
+- **Learnings for future iterations:**
+  - All key routes use `assertBoard` in old server → `@UseGuards(BoardMutationGuard)` in NestJS (even for GET)
+  - `agentSvc.createApiKey` already handles status checks (pending_approval, terminated) and throws conflict errors
+  - `agentSvc.revokeKey` returns null if key not found — map to NotFoundException
+  - Key creation activity log uses `actor.userId ?? 'board'` for actorId (matches old server pattern)
+---
+
+## 2026-03-18 12:41 - US-040
+- Added lifecycle operation endpoints: wakeup, heartbeat invoke, claude-login
+- Files created:
+  - `server-v2/src/modules/agents/agents-lifecycle.service.ts` (155 lines) — extracted lifecycle methods into dedicated service
+- Files modified:
+  - `server-v2/src/modules/agents/agents-runtime.controller.ts` — added 3 POST routes delegating to lifecycle service
+  - `server-v2/src/modules/agents/agents.module.ts` — registered AgentsLifecycleService
+  - `server-v2/package.json` — added `@paperclipai/adapter-claude-local` dependency for `runClaudeLogin`
+- Routes: POST agents/:id/wakeup (202), POST agents/:id/heartbeat/invoke (202), POST agents/:id/claude-login (200)
+- **Learnings for future iterations:**
+  - `runClaudeLogin` from `@paperclipai/adapter-claude-local/server` — need adapter-claude-local as dependency in server-v2
+  - Wakeup/invoke both return 202; if heartbeat returns null (skipped), respond with `{ status: 'skipped' }`
+  - Wakeup body uses `WakeAgent` typed schema — use typed body instead of `Record<string, unknown>` to avoid enum cast errors
+  - Claude-login is board-only (`@UseGuards(BoardMutationGuard)`) and only for `claude_local` adapter type
+  - `assertCompanyAccess` in old server maps to inline checks; agent self-invoke check: `actor.agentId !== id`
+---
+
+## 2026-03-18 12:45 - US-041
+- Implemented agents-heartbeat-runs controller and service for heartbeat run management
+- Files created:
+  - `server-v2/src/modules/agents/agents-heartbeat-runs.controller.ts` (85 lines)
+  - `server-v2/src/modules/agents/agents-heartbeat-runs.service.ts` (97 lines)
+- Files modified:
+  - `server-v2/src/modules/agents/agents.module.ts` — registered AgentsHeartbeatRunsController + AgentsHeartbeatRunsService
+- Routes: GET companies/:companyId/heartbeat-runs, GET heartbeat-runs/:runId, POST heartbeat-runs/:runId/cancel, GET heartbeat-runs/:runId/events, GET heartbeat-runs/:runId/log
+- **Learnings for future iterations:**
+  - Entity-scoped routes (no :companyId in URL) resolve companyId from the entity, then call `CompanyMemberGuard.assertCompanyAccess()` statically in controller
+  - `redactCurrentUserValue` is exported from `@paperclipai/server/log-redaction` (already has sub-export in server/package.json)
+  - `heartbeat.listEvents` returns events with `payload` typed as `unknown` — cast to `Record<string, unknown> | null` for `redactEventPayload`
+  - Service returns intermediate objects `{ run, redacted }` / `{ companyId, events }` so controller can do access checks before returning response data
+---
+
+## 2026-03-18 12:48 - US-042
+- Added live runs, active run, org chart, and scheduler heartbeats endpoints
+- Files created:
+  - `server-v2/src/modules/agents/agents-org-scheduler.service.ts` (143 lines) — org chart + scheduler heartbeats service
+- Files modified:
+  - `server-v2/src/modules/agents/agents-heartbeat-runs.controller.ts` — added 5 new routes
+  - `server-v2/src/modules/agents/agents-heartbeat-runs.service.ts` — added listLiveRuns, listIssueLiveRuns, getActiveRun methods + resolveIssue helper
+  - `server-v2/src/modules/agents/agents.module.ts` — registered AgentsOrgSchedulerService
+  - `server/package.json` — added sub-export for `./services/issues`
+- Routes: GET companies/:companyId/live-runs, GET issues/:issueId/live-runs, GET issues/:issueId/active-run, GET companies/:companyId/org, GET instance/scheduler-heartbeats
+- **Learnings for future iterations:**
+  - `@paperclipai/db/schema` import path doesn't resolve in server-v2 TypeScript config — use `@paperclipai/db` directly (schema is re-exported from index)
+  - `issueService` from old server needs sub-export added to server/package.json (`./services/issues`)
+  - `deriveAgentUrlKey` is in `@paperclipai/shared/agent-url-key` (wildcard export from shared package)
+  - `parseSchedulerHeartbeatPolicy` and `toLeanOrgNode` are local functions in old server routes — must be re-implemented in new service
+  - Active-run fallback logic: first check `executionRunId`, then fallback to `getActiveRunForAgent` matching by contextSnapshot issueId
+  - `InstanceSchedulerHeartbeatAgent` type exported from `@paperclipai/shared`
+---
+
+## 2026-03-18 12:56 - US-043
+- Implemented issues labels controller and service for label CRUD
+- Files created:
+  - `server-v2/src/modules/issues/issues-labels.controller.ts` (62 lines)
+  - `server-v2/src/modules/issues/issues-labels.service.ts` (87 lines)
+  - `server-v2/src/modules/issues/dto/create-issue-label.dto.ts` (6 lines)
+- Files modified:
+  - `server-v2/src/modules/issues/issues.module.ts` — registered IssuesLabelsController + IssuesLabelsService
+- Routes: GET companies/:companyId/labels, POST companies/:companyId/labels (201), DELETE labels/:labelId (200)
+- **Learnings for future iterations:**
+  - `logActivity` expects `actorType` as `'agent' | 'system' | 'user'`, not raw `actor.type` (`'board' | 'agent' | 'none'`). Map: `actor.type === 'agent' ? 'agent' : 'user'`
+  - For entity-scoped DELETE routes without :companyId, old server fetches entity → assertCompanyAccess → delete. Replicate same order in NestJS controller.
+  - `labels` table imported directly from `@paperclipai/db` (re-exported from schema index)
+  - `createIssueLabelSchema` validation from `@paperclipai/shared` validates name (1-48 chars, trimmed) and color (6-digit hex)
+---
+
+## 2026-03-18 13:01 - US-044
+- Implemented issues documents controller and service for document CRUD with revisions
+- Files created:
+  - `server-v2/src/modules/issues/issues-documents.controller.ts` (119 lines)
+  - `server-v2/src/modules/issues/issues-documents.service.ts` (237 lines)
+  - `server-v2/src/modules/issues/issues-documents.helpers.ts` (55 lines) — shared select columns, mappers, key parser
+  - `server-v2/src/modules/issues/dto/upsert-issue-document.dto.ts` (6 lines)
+- Files modified:
+  - `server-v2/src/modules/issues/issues.module.ts` — registered IssuesDocumentsController + IssuesDocumentsService
+- Routes: GET issues/:id/documents, GET issues/:id/documents/:key, PUT issues/:id/documents/:key, GET issues/:id/documents/:key/revisions, DELETE issues/:id/documents/:key
+- **Learnings for future iterations:**
+  - `documentService` from old server is a factory function — reimplement queries directly in NestJS service rather than importing
+  - `documents`, `documentRevisions`, `issueDocuments` tables all available from `@paperclipai/db`
+  - Upsert uses DB transaction with optimistic concurrency via `baseRevisionId` — must match `latestRevisionId` for updates
+  - DELETE /issues/:id/documents/:key is board-only (`req.actor.type !== 'board'` check), use ForbiddenException in NestJS
+  - `issueDocumentKeySchema` from `@paperclipai/shared` validates key format (lowercase alphanumeric with _ and -)
+  - Old server `getActorInfo` maps actor to `actorType`/`actorId` — in NestJS, derive inline: agent uses `agentId`, non-agent uses `userId`
+  - PUT returns 201 for new documents, 200 for updates — use `@Res()` passthrough for dynamic status codes
+---
+
+## 2026-03-18 13:06 - US-045
+- Implemented issues comments controller and service for comment CRUD with reopen/interrupt
+- Files created:
+  - `server-v2/src/modules/issues/issues-comments.controller.ts` (98 lines)
+  - `server-v2/src/modules/issues/issues-comments.service.ts` (~230 lines)
+  - `server-v2/src/modules/issues/dto/add-issue-comment.dto.ts` (6 lines)
+- Files modified:
+  - `server-v2/src/modules/issues/issues.module.ts` — registered IssuesCommentsController + IssuesCommentsService
+- Routes: GET issues/:id/comments (cursor pagination), GET issues/:id/comments/:commentId, POST issues/:id/comments (201)
+- **Learnings for future iterations:**
+  - POST comments has complex side effects: reopen closed issues, interrupt active runs (board-only), fire-and-forget wakeups for assignee + @-mentioned agents
+  - `addIssueCommentSchema` from `@paperclipai/shared` validates body (min 1), optional reopen/interrupt booleans
+  - `redactCurrentUserText` from `@paperclipai/server/log-redaction` for redacting user-identifiable data in comment bodies
+  - Drizzle `.then()` callbacks cause implicit `any` in strict mode — use `await` + index access instead
+  - Comment wakeup deduplication: merge all wakeups (assignee + mentions) into Map keyed by agentId, skip self-mentions
+  - Cursor pagination uses anchor-based approach with `(createdAt, id)` composite ordering for stable pagination
+---
+
+## 2026-03-18 13:12 - US-046
+- Implemented issues approvals controller/service and extras controller/service for heartbeat-context and read
+- Files created:
+  - `server-v2/src/modules/issues/issues-approvals.controller.ts` (66 lines)
+  - `server-v2/src/modules/issues/issues-approvals.service.ts` (160 lines)
+  - `server-v2/src/modules/issues/issues-extras.controller.ts` (50 lines)
+  - `server-v2/src/modules/issues/issues-extras.service.ts` (196 lines)
+  - `server-v2/src/modules/issues/dto/link-issue-approval.dto.ts` (6 lines)
+- Files modified:
+  - `server-v2/src/modules/issues/issues.module.ts` — registered new controllers/services
+- Routes: GET issues/:id/approvals, POST issues/:id/approvals (201), DELETE issues/:id/approvals/:approvalId, GET issues/:id/heartbeat-context, POST issues/:id/read
+- **Learnings for future iterations:**
+  - `assertCanManageIssueApprovalLinks` checks: board always allowed, agent needs CEO role or `canCreateAgents` permission
+  - `issueApprovals` table links issues to approvals; query via innerJoin with `approvals` for full approval data
+  - Heartbeat-context assembles ancestors (parent chain walk, max 50), project, goal (with default fallback), comment cursor, and wake comment
+  - `issueReadStates` uses compound unique key `(companyId, issueId, userId)` for upsert
+  - `redactEventPayload` from `@paperclipai/server/redaction` for masking approval payloads
+  - `getDefaultCompanyGoal` fallback: active root goal first, then any root goal (same as `drizzle-issue.repository.ts`)
+---
+
+## 2026-03-18 13:18 - US-047
+- Implemented companies portability controller and service for export endpoint
+- Files created:
+  - `server-v2/src/modules/companies/companies-portability.controller.ts` (31 lines)
+  - `server-v2/src/modules/companies/companies-portability.service.ts` (164 lines)
+  - `server-v2/src/modules/companies/companies-portability.helpers.ts` (168 lines) — config normalization, default pruning, slug utilities
+  - `server-v2/src/modules/companies/companies-portability-markdown.helpers.ts` (74 lines) — YAML/markdown rendering
+  - `server-v2/src/modules/companies/companies-portability-agent-instructions.helpers.ts` (49 lines) — agent instructions file reader
+  - `server-v2/src/modules/companies/dto/company-portability-export.dto.ts` (5 lines)
+- Files modified:
+  - `server-v2/src/modules/companies/companies.module.ts` — registered portability controller/service, added AGENT_REPO provider
+- Route: POST companies/:companyId/export
+- **Learnings for future iterations:**
+  - Old server `companyPortabilityService` is a 1000+ line factory; split into helpers + markdown + agent-instructions for <200 lines each
+  - `companyPortabilityExportSchema` from `@paperclipai/shared` validates include options
+  - Export uses CompanyMemberGuard (not BoardMutationGuard) since agents can also access company data
+  - Helper functions (pruneDefaultLikeValue, normalizePortableConfig, etc.) are copied verbatim from old server
+  - AGENT_REPO can be provided directly in CompaniesModule without importing AgentsModule (avoids circular deps)
+---
+
+## 2026-03-18 13:28 - US-048
+- Implemented companies portability import preview and execute endpoints
+- Files created:
+  - `server-v2/src/modules/companies/companies-portability-import.helpers.ts` (~230 lines) — resolveSource, buildPreview, parseFrontmatterMarkdown, uniqueNameBySlug, GitHub URL parsing
+  - `server-v2/src/modules/companies/companies-portability-import.service.ts` (~170 lines) — previewImport + importBundle with activity logging
+  - `server-v2/src/modules/companies/dto/company-portability-import.dto.ts` (6 lines)
+- Files modified:
+  - `server-v2/src/modules/companies/companies-portability.controller.ts` — added POST companies/import/preview and POST companies/import routes
+  - `server-v2/src/modules/companies/companies.module.ts` — registered CompaniesPortabilityImportService, added ACCESS_REPO + DrizzleAccessRepository providers
+- Routes: POST companies/import/preview (200), POST companies/import (200)
+- **Learnings for future iterations:**
+  - Import controller does inline auth checks (not guard decorators) because access depends on `dto.target.mode`: existing_company → CompanyMemberGuard.assertCompanyAccess(), new_company → board-only check
+  - `req as unknown as Record<string, unknown>` needed for Express Request cast to access actor (TS strict mode)
+  - `buildPreview()` extracted as pure function with dependency injection via `deps` object — keeps service thin and helpers testable
+  - `companyPortabilityImportSchema` is identical to `companyPortabilityPreviewSchema` in @paperclipai/shared
+  - Import service needs ACCESS_REPO for `ensureMembership()` call when creating new companies
+  - DrizzleAccessRepository can be provided directly in CompaniesModule (same pattern as AGENT_REPO)
 ---
