@@ -41,4 +41,10 @@ export interface IAgentRepository {
   listConfigRevisions(agentId: string): Promise<Record<string, unknown>[]>;
   /** Get a single config revision by agent + revision ID */
   getConfigRevision(agentId: string, revisionId: string): Promise<Record<string, unknown> | null>;
+  /** Rollback agent config to a previous revision snapshot */
+  rollbackConfigRevision(
+    agentId: string,
+    revisionId: string,
+    actor: { agentId?: string | null; userId?: string | null },
+  ): Promise<AgentWithUrlKey | null>;
 }

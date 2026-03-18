@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { and, eq, ne, gte, lt, inArray, desc, sql } from 'drizzle-orm';
 import type { Db } from '@paperclipai/db';
 import {
@@ -387,6 +387,66 @@ export class DrizzleAgentRepository implements IAgentRepository {
       .from(agentConfigRevisions)
       .where(and(eq(agentConfigRevisions.agentId, agentId), eq(agentConfigRevisions.id, revisionId)))
       .then((rows) => rows[0] ?? null);
+  }
+
+  async rollbackConfigRevision(
+    agentId: string,
+    revisionId: string,
+    actor: { agentId?: string | null; userId?: string | null },
+  ): Promise<AgentWithUrlKey | null> {
+    const revision = await this.getConfigRevision(agentId, revisionId);
+    if (!revision) return null;
+    if (this.containsRedactedMarker(revision.afterConfig)) {
+      throw new UnprocessableEntityException('Cannot roll back a revision that contains redacted secret values');
+    }
+    const patch = this.configPatchFromSnapshot(revision.afterConfig);
+    return this.update(agentId, patch, {
+      recordRevision: {
+        createdByAgentId: actor.agentId ?? null,
+        createdByUserId: actor.userId ?? null,
+        source: 'rollback',
+      },
+    });
+  }
+
+  private containsRedactedMarker(value: unknown): boolean {
+    if (value === '***REDACTED***') return true;
+    if (Array.isArray(value)) return value.some((item) => this.containsRedactedMarker(item));
+    if (typeof value !== 'object' || value === null) return false;
+    return Object.values(value as Record<string, unknown>).some((entry) => this.containsRedactedMarker(entry));
+  }
+
+  private configPatchFromSnapshot(snapshot: unknown): Partial<Agent> {
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+      throw new UnprocessableEntityException('Invalid revision snapshot');
+    }
+    const s = snapshot as Record<string, unknown>;
+    if (typeof s.name !== 'string' || s.name.length === 0) {
+      throw new UnprocessableEntityException('Invalid revision snapshot: name');
+    }
+    if (typeof s.role !== 'string' || s.role.length === 0) {
+      throw new UnprocessableEntityException('Invalid revision snapshot: role');
+    }
+    if (typeof s.adapterType !== 'string' || s.adapterType.length === 0) {
+      throw new UnprocessableEntityException('Invalid revision snapshot: adapterType');
+    }
+    if (typeof s.budgetMonthlyCents !== 'number' || !Number.isFinite(s.budgetMonthlyCents)) {
+      throw new UnprocessableEntityException('Invalid revision snapshot: budgetMonthlyCents');
+    }
+    const isPlainRecord = (v: unknown): v is Record<string, unknown> =>
+      typeof v === 'object' && v !== null && !Array.isArray(v);
+    return {
+      name: s.name,
+      role: s.role,
+      title: typeof s.title === 'string' || s.title === null ? (s.title as string | null) : null,
+      reportsTo: typeof s.reportsTo === 'string' || s.reportsTo === null ? (s.reportsTo as string | null) : null,
+      capabilities: typeof s.capabilities === 'string' || s.capabilities === null ? (s.capabilities as string | null) : null,
+      adapterType: s.adapterType,
+      adapterConfig: isPlainRecord(s.adapterConfig) ? s.adapterConfig : {},
+      runtimeConfig: isPlainRecord(s.runtimeConfig) ? s.runtimeConfig : {},
+      budgetMonthlyCents: Math.max(0, Math.floor(s.budgetMonthlyCents)),
+      metadata: isPlainRecord(s.metadata) || s.metadata === null ? s.metadata : null,
+    } as Partial<Agent>;
   }
 
   private async assertShortnameAvailable(companyId: string, name: string, excludeAgentId?: string): Promise<void> {

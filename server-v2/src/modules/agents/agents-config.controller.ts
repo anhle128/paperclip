@@ -3,6 +3,7 @@ import {
   Get,
   Inject,
   Param,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 
@@ -46,6 +47,16 @@ export class AgentsConfigController {
     @Param('revisionId') revisionId: string,
   ) {
     return this.configService.getConfigRevision(id, revisionId);
+  }
+
+  /** POST /agents/:id/config-revisions/:revisionId/rollback — rollback config */
+  @Post('agents/:id/config-revisions/:revisionId/rollback')
+  rollbackConfigRevision(
+    @Param('id') id: string,
+    @Param('revisionId') revisionId: string,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.configService.rollbackConfigRevision(id, revisionId, actor);
   }
 
   /** GET /companies/:companyId/agent-configurations — all agent configs for a company */

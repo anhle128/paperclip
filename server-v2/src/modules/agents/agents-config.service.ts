@@ -136,4 +136,16 @@ export class AgentsConfigService {
     const rows = await this.agentRepo.findByCompany(companyId);
     return rows.map((row) => redactAgentConfiguration(row));
   }
+
+  /** POST /agents/:id/config-revisions/:revisionId/rollback — rollback config to revision */
+  async rollbackConfigRevision(id: string, revisionId: string, actor: Actor) {
+    const existing = await this.agentRepo.findById(id);
+    if (!existing) throw new NotFoundException('Agent not found');
+    const updated = await this.agentRepo.rollbackConfigRevision(id, revisionId, {
+      agentId: actor.agentId ?? null,
+      userId: actor.userId ?? null,
+    });
+    if (!updated) throw new NotFoundException('Revision not found');
+    return updated;
+  }
 }
