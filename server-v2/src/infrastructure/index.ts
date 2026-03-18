@@ -6,3 +6,4 @@ export { AuthModule, BETTER_AUTH_INSTANCE, SESSION_RESOLVER, SESSION_FROM_HEADER
 export { RealtimeModule, LiveEventsGateway, LIVE_EVENTS_SUBSCRIBE } from './realtime/index.js';
 export { StartupModule, MigrationService, StartupLifecycleService, type MigrationSummary } from './startup/index.js';
 export { EmbeddedPostgresService, DATABASE_CONNECTION_STRING, STARTUP_DB_INFO, type StartupDbInfo } from './database/index.js';
+export { BackupModule, DatabaseBackupSchedulerService } from './backup/index.js';

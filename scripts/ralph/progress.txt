@@ -678,3 +678,20 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - EmbeddedPostgresService checks postmaster.pid to detect already-running PG from old server
   - DATABASE_CONNECTION_STRING and STARTUP_DB_INFO tokens exported for use by backup scheduler (US-035)
 ---
+
+## 2026-03-18 10:10 - US-035
+- Implemented DatabaseBackupSchedulerService in infrastructure/backup/
+- Created BackupModule (global), registered in AppModule
+- Uses runDatabaseBackup/formatDatabaseBackupResult from @paperclipai/db
+- Mirrors old server pattern: configurable interval, in-flight guard, retention pruning
+- Files created:
+  - server-v2/src/infrastructure/backup/database-backup-scheduler.service.ts
+  - server-v2/src/infrastructure/backup/backup.module.ts
+  - server-v2/src/infrastructure/backup/index.ts
+- Files modified:
+  - server-v2/src/infrastructure/index.ts (added BackupModule export)
+  - server-v2/src/app.module.ts (added BackupModule import)
+- **Learnings for future iterations:**
+  - DATABASE_CONNECTION_STRING token is already exported from database module; inject it directly for services that need the raw connection string
+  - Follow HeartbeatService pattern for interval-based services: OnModuleInit to start, OnModuleDestroy to clear, in-flight guard for overlap prevention
+---
