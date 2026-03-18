@@ -525,3 +525,16 @@
   - Old server finance-summary shape: `{ companyId, debitCents, creditCents, netCents, estimatedDebitCents, eventCount }`
   - Object.keys().sort() must match actual JS property insertion order sorted alphabetically — `biller` < `billingType`
 ---
+
+## 2026-03-18 15:04 - US-062
+- Created contract snapshot test for GET companies/:companyId/org endpoint
+- Files created:
+  - `server-v2/src/__tests__/contract-org-chart.test.ts` (130 lines) — 6 tests: snapshot + key/type/recursive assertions
+  - `server-v2/src/__tests__/__snapshots__/contract-org-chart.test.ts.snap` — vitest snapshot of full response
+- 6 tests passing
+- **Learnings for future iterations:**
+  - `orgForCompany` from old server already returns tree structure with nested `reports` arrays — mock must match this shape, not flat rows
+  - `toLeanOrgNode` strips all fields except `id`, `name`, `role`, `status`, `reports` — test by asserting absence of `adapterType`, `reportsTo`, `title`
+  - Old server org response shape: `Array<{ id: string, name: string, role: string, status: string, reports: Array<...recursive> }>`
+  - For services using `agentService(db)` factory, mock `@paperclipai/server/services/agents` then use `await import()` for dynamic import
+---
