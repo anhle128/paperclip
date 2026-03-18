@@ -254,3 +254,19 @@
   - Import service needs ACCESS_REPO for `ensureMembership()` call when creating new companies
   - DrizzleAccessRepository can be provided directly in CompaniesModule (same pattern as AGENT_REPO)
 ---
+
+## 2026-03-18 13:42 - US-049
+- Added GET invites/:token/test-resolution endpoint to access controller
+- Files created:
+  - `server-v2/src/modules/access/utils/probe-invite-resolution.utils.ts` (73 lines) — probe function copied verbatim from old server
+- Files modified:
+  - `server-v2/src/modules/access/utils/index.ts` — re-exported probeInviteResolutionTarget
+  - `server-v2/src/modules/access/services/invite.service.ts` — added testResolution method
+  - `server-v2/src/modules/access/access.controller.ts` — added GET invites/:token/test-resolution route
+- Route: GET invites/:token/test-resolution (public, no auth) with `url` and optional `timeoutMs` query params
+- **Learnings for future iterations:**
+  - test-resolution route is public (@Public decorator) — no auth required, same as other invite lookup routes
+  - Probe uses HEAD method with abort controller timeout, treats 401/403/404/405/422/500/501 as "reachable"
+  - timeoutMs clamped to [1000, 15000], defaults to 5000
+  - Response includes inviteId, testResolutionPath, requestedUrl, timeoutMs, and probe result fields (status, method, durationMs, httpStatus, message)
+---
