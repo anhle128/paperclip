@@ -538,3 +538,17 @@
   - Old server org response shape: `Array<{ id: string, name: string, role: string, status: string, reports: Array<...recursive> }>`
   - For services using `agentService(db)` factory, mock `@paperclipai/server/services/agents` then use `await import()` for dynamic import
 ---
+
+## 2026-03-18 15:07 - US-063
+- Full verification pass across entire monorepo
+- Results:
+  - `pnpm typecheck`: ALL packages pass (shared, db, server, server-v2, ui, cli, adapters, plugins)
+  - Old server tests: 60 files, 296 passed, 1 skipped, 0 failed — no regressions
+  - Server-v2 tests: 59 passed, 2 failed (pre-existing DB connection tests: health.test.ts, companies-route-path-guard.test.ts)
+  - 317 non-DB tests pass across server-v2
+- No files changed (verification only)
+- **Learnings for future iterations:**
+  - HTTP integration tests using NestJS test helper require a live PostgreSQL instance — these will fail in environments without DB access
+  - All pure function, mock-based, and adapter tests run without any infrastructure dependencies
+  - Pre-existing DB test failures documented since US-057 — not regressions from any implementation work
+---

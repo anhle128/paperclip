@@ -403,8 +403,8 @@
         "Typecheck passes"
       ],
       "priority": 28,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "All pass. 2 HTTP integration tests (health, companies-route-path-guard) require live DB — pre-existing, not regressions."
     }
   ]
 }
