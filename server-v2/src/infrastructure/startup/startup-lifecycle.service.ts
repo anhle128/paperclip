@@ -20,7 +20,7 @@ export class StartupLifecycleService implements OnModuleInit {
     @Inject(APP_CONFIG) private readonly config: Config,
     @Inject(AUTH_READY) private readonly authReady: boolean,
     @Inject(STARTUP_DB_INFO) private readonly dbInfo: StartupDbInfo,
-    private readonly migrationService: MigrationService,
+    @Inject(MigrationService) private readonly migrationService: MigrationService,
   ) {}
 
   async onModuleInit(): Promise<void> {

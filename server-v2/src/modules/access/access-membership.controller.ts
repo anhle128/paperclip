@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
@@ -30,8 +31,8 @@ import {
 @Controller()
 export class AccessMembershipController {
   constructor(
-    private readonly membershipService: MembershipService,
-    private readonly roleService: RoleService,
+    @Inject(MembershipService) private readonly membershipService: MembershipService,
+    @Inject(RoleService) private readonly roleService: RoleService,
   ) {}
 
   // ── Join request management ────────────────────────────────────────

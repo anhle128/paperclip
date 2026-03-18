@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
@@ -30,7 +31,7 @@ import {
 
 @Controller()
 export class SecretsController {
-  constructor(private readonly secretsService: SecretsService) {}
+  constructor(@Inject(SecretsService) private readonly secretsService: SecretsService) {}
 
   @Get('companies/:companyId/secret-providers')
   @UseGuards(BoardMutationGuard, CompanyMemberGuard)

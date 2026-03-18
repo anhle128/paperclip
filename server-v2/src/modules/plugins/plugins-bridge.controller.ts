@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Param, Query, Body, Res, Req,
+  Controller, Get, Inject, Post, Param, Query, Body, Res, Req,
   UseGuards, HttpException, HttpStatus,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -33,7 +33,7 @@ function assertCompanyAccess(req: Request, companyId: string) {
 @Controller('api/plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsBridgeController {
-  constructor(private readonly pluginsService: PluginsService) {}
+  constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}
 
   /** GET /api/plugins/tools — list all available plugin tools. */
   @Get('tools')

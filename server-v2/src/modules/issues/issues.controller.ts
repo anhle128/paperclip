@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
@@ -24,7 +25,7 @@ import { updateIssueSchema, type UpdateIssueDto } from './dto/update-issue.dto.j
 
 @Controller()
 export class IssuesController {
-  constructor(private readonly issuesService: IssuesService) {}
+  constructor(@Inject(IssuesService) private readonly issuesService: IssuesService) {}
 
   @Get('companies/:companyId/issues')
   @UseGuards(CompanyMemberGuard)

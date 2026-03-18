@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Delete, Param, Query, Body,
+  Controller, Get, Inject, Post, Delete, Param, Query, Body,
   UseGuards, HttpException, HttpStatus,
 } from '@nestjs/common';
 import { BoardMutationGuard } from '../../common/guards/board-mutation.guard.js';
@@ -15,7 +15,7 @@ import { PluginsService } from './plugins.service.js';
 @Controller('api/plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsCrudController {
-  constructor(private readonly pluginsService: PluginsService) {}
+  constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}
 
   /** GET /api/plugins — list all plugins, optional ?status= filter. */
   @Get()

@@ -60,8 +60,8 @@ export class AgentsService {
   constructor(
     @Inject(AGENT_REPO) private readonly agentRepo: IAgentRepository,
     @Inject(COMPANY_REPO) private readonly companyRepo: ICompanyRepository,
-    private readonly approvalsService: ApprovalsService,
-    private readonly secretsService: SecretsService,
+    @Inject(ApprovalsService) private readonly approvalsService: ApprovalsService,
+    @Inject(SecretsService) private readonly secretsService: SecretsService,
   ) {}
 
   /** Check if actor can read agent configurations for a company */

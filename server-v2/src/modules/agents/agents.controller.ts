@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
@@ -26,7 +27,7 @@ import { testAdapterEnvironmentSchema, type TestAdapterEnvironmentDto } from './
 
 @Controller()
 export class AgentsController {
-  constructor(private readonly agentsService: AgentsService) {}
+  constructor(@Inject(AgentsService) private readonly agentsService: AgentsService) {}
 
   @Get('companies/:companyId/agents')
   @UseGuards(CompanyMemberGuard)

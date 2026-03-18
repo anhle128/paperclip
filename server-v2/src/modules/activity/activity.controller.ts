@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
   Param,
   Post,
   Query,
@@ -16,7 +17,7 @@ import { createActivitySchema, type CreateActivityDto } from './dto/index.js';
 
 @Controller()
 export class ActivityController {
-  constructor(private readonly activityService: ActivityService) {}
+  constructor(@Inject(ActivityService) private readonly activityService: ActivityService) {}
 
   @Get('companies/:companyId/activity')
   list(

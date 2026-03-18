@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Inject,
   Param,
   Post,
   UsePipes,
@@ -14,7 +15,7 @@ import { checkoutIssueSchema, type CheckoutIssueDto } from './dto/checkout-issue
 
 @Controller()
 export class IssuesCheckoutController {
-  constructor(private readonly checkoutService: IssuesCheckoutService) {}
+  constructor(@Inject(IssuesCheckoutService) private readonly checkoutService: IssuesCheckoutService) {}
 
   @Post('issues/:id/checkout')
   @UsePipes(new ZodValidationPipe(checkoutIssueSchema))

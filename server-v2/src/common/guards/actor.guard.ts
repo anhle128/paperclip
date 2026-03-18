@@ -36,7 +36,7 @@ function hashToken(token: string): string {
 @Injectable()
 export class ActorGuard implements CanActivate {
   constructor(
-    private readonly reflector: Reflector,
+    @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(DATABASE) private readonly db: Db,
     @Inject(APP_CONFIG) private readonly config: Config,
     @Optional() @Inject(SESSION_RESOLVER) private readonly resolveSession: SessionResolver | null = null,

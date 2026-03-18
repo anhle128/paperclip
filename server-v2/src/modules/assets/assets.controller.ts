@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Inject,
   Param,
   Post,
   Req,
@@ -121,7 +122,7 @@ function getActorInfo(actor: Actor) {
 
 @Controller()
 export class AssetsController {
-  constructor(private readonly assetsService: AssetsService) {}
+  constructor(@Inject(AssetsService) private readonly assetsService: AssetsService) {}
 
   @Post('companies/:companyId/assets/images')
   @UseGuards(CompanyMemberGuard)

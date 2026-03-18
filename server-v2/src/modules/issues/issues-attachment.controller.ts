@@ -2,6 +2,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Post,
   Req,
@@ -35,7 +36,7 @@ function runSingleFileUpload(req: Request, res: Response): Promise<void> {
 
 @Controller()
 export class IssuesAttachmentController {
-  constructor(private readonly attachmentService: IssuesAttachmentService) {}
+  constructor(@Inject(IssuesAttachmentService) private readonly attachmentService: IssuesAttachmentService) {}
 
   @Get('issues/:id/attachments')
   list(

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
@@ -22,7 +23,7 @@ import { updateCompanySchema, type UpdateCompanyDto } from './dto/update-company
 
 @Controller()
 export class CompaniesController {
-  constructor(private readonly companiesService: CompaniesService) {}
+  constructor(@Inject(CompaniesService) private readonly companiesService: CompaniesService) {}
 
   @Get('companies')
   @UseGuards(BoardMutationGuard)

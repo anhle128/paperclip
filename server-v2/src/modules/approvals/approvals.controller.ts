@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
   Param,
   Post,
   Query,
@@ -33,7 +34,7 @@ import {
 
 @Controller()
 export class ApprovalsController {
-  constructor(private readonly approvalsService: ApprovalsService) {}
+  constructor(@Inject(ApprovalsService) private readonly approvalsService: ApprovalsService) {}
 
   @Get('companies/:companyId/approvals')
   @UseGuards(CompanyMemberGuard)

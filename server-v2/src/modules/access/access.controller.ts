@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
   Param,
   Post,
   Query,
@@ -26,9 +27,9 @@ import { SkillsService } from './services/skills.service.js';
 @Controller()
 export class AccessController {
   constructor(
-    private readonly inviteService: InviteService,
-    private readonly skillsService: SkillsService,
-    private readonly boardClaimService: BoardClaimService,
+    @Inject(InviteService) private readonly inviteService: InviteService,
+    @Inject(SkillsService) private readonly skillsService: SkillsService,
+    @Inject(BoardClaimService) private readonly boardClaimService: BoardClaimService,
   ) {}
 
   // ── Skills routes (public, no auth) ──────────────────────────────

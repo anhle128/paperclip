@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Param, Body, Req,
+  Controller, Get, Inject, Post, Param, Body, Req,
   UseGuards, HttpException, HttpStatus,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -13,7 +13,7 @@ import { PluginsService } from './plugins.service.js';
 @Controller('api/plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsConfigController {
-  constructor(private readonly pluginsService: PluginsService) {}
+  constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}
 
   /** GET /api/plugins/:pluginId/config — get current plugin config. */
   @Get(':pluginId/config')

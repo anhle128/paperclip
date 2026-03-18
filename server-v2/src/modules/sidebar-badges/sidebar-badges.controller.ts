@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Inject, Param } from '@nestjs/common';
 
 import { CurrentActor } from '../../common/index.js';
 import type { Actor } from '../../common/types/actor.types.js';
@@ -6,7 +6,7 @@ import { SidebarBadgesService } from './sidebar-badges.service.js';
 
 @Controller('companies/:companyId/sidebar-badges')
 export class SidebarBadgesController {
-  constructor(private readonly sidebarBadgesService: SidebarBadgesService) {}
+  constructor(@Inject(SidebarBadgesService) private readonly sidebarBadgesService: SidebarBadgesService) {}
 
   @Get()
   async getBadges(

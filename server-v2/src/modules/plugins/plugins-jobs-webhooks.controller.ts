@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Param, Query, Req, Res,
+  Controller, Get, Inject, Post, Param, Query, Req, Res,
   UseGuards, HttpException, HttpStatus,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -16,7 +16,7 @@ import { PluginsService } from './plugins.service.js';
 @Controller('api/plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsJobsWebhooksController {
-  constructor(private readonly pluginsService: PluginsService) {}
+  constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}
 
   /** GET /api/plugins/:pluginId/jobs — list scheduled jobs for a plugin. */
   @Get(':pluginId/jobs')

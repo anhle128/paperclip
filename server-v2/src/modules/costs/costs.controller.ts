@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
@@ -51,7 +52,7 @@ function parseLimit(query: Record<string, unknown>): number {
 
 @Controller()
 export class CostsController {
-  constructor(private readonly costsService: CostsService) {}
+  constructor(@Inject(CostsService) private readonly costsService: CostsService) {}
 
   // --- Cost Events ---
 

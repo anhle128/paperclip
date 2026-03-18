@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
@@ -18,7 +19,7 @@ import { updateGoalSchema, type UpdateGoalDto } from './dto/update-goal.dto.js';
 
 @Controller()
 export class GoalsController {
-  constructor(private readonly goalsService: GoalsService) {}
+  constructor(@Inject(GoalsService) private readonly goalsService: GoalsService) {}
 
   @Get('companies/:companyId/goals')
   list(@Param('companyId') companyId: string) {

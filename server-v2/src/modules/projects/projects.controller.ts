@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   NotFoundException,
   Param,
   Patch,
@@ -27,7 +28,7 @@ import type { CreateProjectDto, UpdateProjectDto, CreateWorkspaceDto, UpdateWork
 
 @Controller()
 export class ProjectsController {
-  constructor(private readonly projectsService: ProjectsService) {}
+  constructor(@Inject(ProjectsService) private readonly projectsService: ProjectsService) {}
 
   @Get('companies/:companyId/projects')
   list(@Param('companyId') companyId: string) {
