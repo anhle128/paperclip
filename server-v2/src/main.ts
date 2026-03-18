@@ -16,7 +16,7 @@ async function bootstrap() {
     const app: INestApplication = await NestFactory.create(AppModule);
     app.useWebSocketAdapter(new WsAdapter(app));
     app.setGlobalPrefix('api', {
-      exclude: ['llms/*path'],
+      exclude: ['llms/*path', '_plugins/*path'],
     });
 
     // Enable graceful shutdown hooks (SIGINT, SIGTERM).

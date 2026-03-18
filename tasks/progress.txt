@@ -27,6 +27,9 @@
 - `addIssueCommentSchema` from `@paperclipai/shared` validates comment body + optional reopen/interrupt flags
 - Old server `companyPortabilityService` helper functions (YAML rendering, config normalization, default pruning) are pure functions — copy verbatim into NestJS helpers
 - AGENT_REPO can be provided in any module via `{ provide: AGENT_REPO, useClass: DrizzleAgentRepository }` without importing AgentsModule
+- Routes outside `/api` prefix (e.g. `_plugins`) need to be added to `exclude` array in `app.setGlobalPrefix('api', { exclude: [...] })` in main.ts
+- Plugin manifest is strongly typed (`PaperclipPluginManifestV1`) — access `manifestJson.entrypoints.ui` directly, don't cast to Record
+- PLUGIN_REGISTRY from PluginBridgeModule (global) is available in any module without explicit import
 
 ---
 
@@ -269,4 +272,26 @@
   - Probe uses HEAD method with abort controller timeout, treats 401/403/404/405/422/500/501 as "reachable"
   - timeoutMs clamped to [1000, 15000], defaults to 5000
   - Response includes inviteId, testResolutionPath, requestedUrl, timeoutMs, and probe result fields (status, method, durationMs, httpStatus, message)
+---
+
+## 2026-03-18 13:47 - US-050
+- Implemented plugin UI static module for serving plugin UI bundle files
+- Files created:
+  - `server-v2/src/modules/plugin-ui-static/plugin-ui-static.controller.ts` (40 lines)
+  - `server-v2/src/modules/plugin-ui-static/plugin-ui-static.service.ts` (~200 lines) — plugin lookup, security checks, cache headers, dev proxy, file serving
+  - `server-v2/src/modules/plugin-ui-static/plugin-ui-static.helpers.ts` (100 lines) — MIME types, cache constants, ETag computation, UI dir resolution
+  - `server-v2/src/modules/plugin-ui-static/plugin-ui-static.module.ts` (11 lines)
+  - `server-v2/src/modules/plugin-ui-static/index.ts` (1 line)
+- Files modified:
+  - `server-v2/src/modules/index.ts` — added PluginUiStaticModule export
+  - `server-v2/src/app.module.ts` — registered PluginUiStaticModule
+  - `server-v2/src/main.ts` — added `_plugins/*path` to global prefix exclude list
+- Route: GET _plugins/:pluginId/ui/*filePath (public, no auth)
+- **Learnings for future iterations:**
+  - Routes outside `/api` prefix need explicit exclude in `app.setGlobalPrefix()` in main.ts
+  - Plugin manifest is strongly typed (`PaperclipPluginManifestV1`) — access fields directly, no casting needed
+  - PLUGIN_REGISTRY from PluginBridgeModule (@Global) is injectable in any module without explicit import
+  - `resolvePluginUiDir` copied verbatim from old server — handles npm installs, scoped packages, and local-path installs
+  - Dev proxy includes SSRF protection (loopback-only) and path traversal guards (decode + protocol check)
+  - Static file serving uses symlink-resolved path containment check to prevent traversal
 ---

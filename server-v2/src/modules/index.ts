@@ -15,3 +15,4 @@ export { AgentsModule } from './agents/index.js';
 export { IssuesModule } from './issues/index.js';
 export { AccessModule } from './access/index.js';
 export { PluginsModule } from './plugins/index.js';
+export { PluginUiStaticModule } from './plugin-ui-static/index.js';
