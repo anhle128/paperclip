@@ -37,7 +37,14 @@
     "./adapters/cursor-models": "./src/adapters/cursor-models.ts",
     "./middleware/private-hostname-guard": "./src/middleware/private-hostname-guard.ts",
     "./errors": "./src/errors.ts",
-    "./services/companies": "./src/services/companies.ts"
+    "./services/companies": "./src/services/companies.ts",
+    "./services/heartbeat-run-summary": "./src/services/heartbeat-run-summary.ts",
+    "./home-paths": "./src/home-paths.ts",
+    "./ui-branding": "./src/ui-branding.ts",
+    "./services/projects": "./src/services/projects.ts",
+    "./adapters/utils": "./src/adapters/utils.ts",
+    "./services/plugin-dev-watcher": "./src/services/plugin-dev-watcher.ts",
+    "./services/plugin-worker-manager": "./src/services/plugin-worker-manager.ts"
   },
   "publishConfig": {
     "access": "public",
