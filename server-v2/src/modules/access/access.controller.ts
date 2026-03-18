@@ -100,6 +100,16 @@ export class AccessController {
   }
 
   @Public()
+  @Get('invites/:token/test-resolution')
+  async testResolution(
+    @Param('token') token: string,
+    @Query('url') url: string,
+    @Query('timeoutMs') timeoutMs: string | undefined,
+  ) {
+    return this.inviteService.testResolution(token.trim(), url?.trim() ?? '', timeoutMs);
+  }
+
+  @Public()
   @Get('invites/:token/onboarding')
   async getOnboarding(@Param('token') token: string, @Req() req: Request) {
     return this.inviteService.getOnboardingManifest(token.trim(), requestBaseUrl(req));

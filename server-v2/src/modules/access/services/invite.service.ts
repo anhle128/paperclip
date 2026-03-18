@@ -29,6 +29,7 @@ import {
   mergeJoinDefaultsPayloadForReplay,
   canReplayOpenClawGatewayInviteAccept,
   normalizeAgentDefaultsForJoin,
+  probeInviteResolutionTarget,
 } from '../utils/index.js';
 
 function isLocalImplicit(actor: Actor): boolean {
@@ -264,6 +265,39 @@ export class InviteService {
     return {
       status: 202,
       body: { ...response, ...(joinDefaults.diagnostics.length > 0 ? { diagnostics: joinDefaults.diagnostics } : {}) },
+    };
+  }
+
+  /** Probe a URL to test invite resolution without consuming the invite. */
+  async testResolution(token: string, rawUrl: string, rawTimeoutMs?: string) {
+    const invite = await this.repo.findInviteByTokenHash(hashToken(token));
+    if (!invite || invite.revokedAt || invite.expiresAt.getTime() <= Date.now()) {
+      throw new NotFoundException('Invite not found');
+    }
+
+    if (!rawUrl) throw new BadRequestException('url query parameter is required');
+    let target: URL;
+    try {
+      target = new URL(rawUrl);
+    } catch {
+      throw new BadRequestException('url must be an absolute http(s) URL');
+    }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+      throw new BadRequestException('url must use http or https');
+    }
+
+    const parsedTimeoutMs = typeof rawTimeoutMs === 'string' ? Number(rawTimeoutMs) : NaN;
+    const timeoutMs = Number.isFinite(parsedTimeoutMs)
+      ? Math.max(1000, Math.min(15000, Math.floor(parsedTimeoutMs)))
+      : 5000;
+
+    const probe = await probeInviteResolutionTarget(target, timeoutMs);
+    return {
+      inviteId: invite.id,
+      testResolutionPath: `/api/invites/${token}/test-resolution`,
+      requestedUrl: target.toString(),
+      timeoutMs,
+      ...probe,
     };
   }
 

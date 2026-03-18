@@ -27,3 +27,4 @@ export {
   requestIp,
   toJoinRequestResponse,
 } from './request-helpers.utils.js';
+export { probeInviteResolutionTarget } from './probe-invite-resolution.utils.js';
