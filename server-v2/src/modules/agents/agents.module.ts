@@ -11,6 +11,7 @@ import { AgentsRuntimeController } from './agents-runtime.controller.js';
 import { AgentsService } from './agents.service.js';
 import { AgentsConfigService } from './agents-config.service.js';
 import { AgentsRuntimeService } from './agents-runtime.service.js';
+import { AgentsLifecycleService } from './agents-lifecycle.service.js';
 
 @Module({
   imports: [ApprovalsModule, SecretsModule, IssuesModule],
@@ -19,6 +20,7 @@ import { AgentsRuntimeService } from './agents-runtime.service.js';
     AgentsService,
     AgentsConfigService,
     AgentsRuntimeService,
+    AgentsLifecycleService,
     { provide: AGENT_REPO, useClass: DrizzleAgentRepository },
     { provide: COMPANY_REPO, useClass: DrizzleCompanyRepository },
   ],

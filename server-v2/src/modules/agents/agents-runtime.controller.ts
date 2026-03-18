@@ -17,6 +17,8 @@ import {
   resetAgentSessionSchema,
   updateAgentPermissionsSchema,
   updateAgentInstructionsPathSchema,
+  wakeAgentSchema,
+  type WakeAgent,
 } from '@paperclipai/shared';
 
 import { BoardMutationGuard } from '../../common/guards/board-mutation.guard.js';
@@ -25,10 +27,14 @@ import { CurrentActor } from '../../common/decorators/current-actor.decorator.js
 import { ZodValidationPipe } from '../../common/pipes/index.js';
 import type { Actor } from '../../common/types/actor.types.js';
 import { AgentsRuntimeService } from './agents-runtime.service.js';
+import { AgentsLifecycleService } from './agents-lifecycle.service.js';
 
 @Controller()
 export class AgentsRuntimeController {
-  constructor(@Inject(AgentsRuntimeService) private readonly runtimeService: AgentsRuntimeService) {}
+  constructor(
+    @Inject(AgentsRuntimeService) private readonly runtimeService: AgentsRuntimeService,
+    @Inject(AgentsLifecycleService) private readonly lifecycleService: AgentsLifecycleService,
+  ) {}
 
   /** GET /agents/:id/runtime-state */
   @Get('agents/:id/runtime-state')
@@ -89,6 +95,35 @@ export class AgentsRuntimeController {
   @UseGuards(BoardMutationGuard)
   revokeKey(@Param('keyId') keyId: string) {
     return this.runtimeService.revokeKey(keyId);
+  }
+
+  /** POST /agents/:id/wakeup */
+  @Post('agents/:id/wakeup')
+  @HttpCode(202)
+  @UsePipes(new ZodValidationPipe(wakeAgentSchema))
+  wakeup(
+    @Param('id') id: string,
+    @Body() body: WakeAgent,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.lifecycleService.wakeup(id, body, actor);
+  }
+
+  /** POST /agents/:id/heartbeat/invoke */
+  @Post('agents/:id/heartbeat/invoke')
+  @HttpCode(202)
+  invokeHeartbeat(
+    @Param('id') id: string,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.lifecycleService.invokeHeartbeat(id, actor);
+  }
+
+  /** POST /agents/:id/claude-login */
+  @Post('agents/:id/claude-login')
+  @UseGuards(BoardMutationGuard)
+  claudeLogin(@Param('id') id: string) {
+    return this.lifecycleService.claudeLogin(id);
   }
 
   /** PATCH /agents/:id/instructions-path */

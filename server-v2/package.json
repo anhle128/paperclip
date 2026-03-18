@@ -33,6 +33,7 @@
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/platform-ws": "^11.1.17",
     "@nestjs/websockets": "^11.1.17",
+    "@paperclipai/adapter-claude-local": "workspace:*",
     "@paperclipai/db": "workspace:*",
     "@paperclipai/server": "workspace:*",
     "@paperclipai/shared": "workspace:*",
