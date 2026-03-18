@@ -10,12 +10,16 @@ import { IssuesAttachmentController } from './issues-attachment.controller.js';
 import { IssuesLabelsController } from './issues-labels.controller.js';
 import { IssuesDocumentsController } from './issues-documents.controller.js';
 import { IssuesCommentsController } from './issues-comments.controller.js';
+import { IssuesApprovalsController } from './issues-approvals.controller.js';
+import { IssuesExtrasController } from './issues-extras.controller.js';
 import { IssuesService } from './issues.service.js';
 import { IssuesCheckoutService } from './issues-checkout.service.js';
 import { IssuesAttachmentService } from './issues-attachment.service.js';
 import { IssuesLabelsService } from './issues-labels.service.js';
 import { IssuesDocumentsService } from './issues-documents.service.js';
 import { IssuesCommentsService } from './issues-comments.service.js';
+import { IssuesApprovalsService } from './issues-approvals.service.js';
+import { IssuesExtrasService } from './issues-extras.service.js';
 
 /**
  * Composite provider that delegates to three separate repository classes.
@@ -55,7 +59,7 @@ const issueRepoProvider = {
 };
 
 @Module({
-  controllers: [IssuesController, IssuesCheckoutController, IssuesAttachmentController, IssuesLabelsController, IssuesDocumentsController, IssuesCommentsController],
+  controllers: [IssuesController, IssuesCheckoutController, IssuesAttachmentController, IssuesLabelsController, IssuesDocumentsController, IssuesCommentsController, IssuesApprovalsController, IssuesExtrasController],
   providers: [
     DrizzleIssueRepository,
     DrizzleIssueCheckoutRepository,
@@ -67,7 +71,9 @@ const issueRepoProvider = {
     IssuesLabelsService,
     IssuesDocumentsService,
     IssuesCommentsService,
+    IssuesApprovalsService,
+    IssuesExtrasService,
   ],
-  exports: [IssuesService, IssuesCheckoutService, IssuesAttachmentService, IssuesLabelsService, IssuesDocumentsService, IssuesCommentsService],
+  exports: [IssuesService, IssuesCheckoutService, IssuesAttachmentService, IssuesLabelsService, IssuesDocumentsService, IssuesCommentsService, IssuesApprovalsService, IssuesExtrasService],
 })
 export class IssuesModule {}
