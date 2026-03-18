@@ -25,7 +25,9 @@
     "./services/workspace-runtime": "./src/services/workspace-runtime.ts",
     "./auth/better-auth": "./src/auth/better-auth.ts",
     "./board-claim": "./src/board-claim.ts",
-    "./services/live-events": "./src/services/live-events.ts"
+    "./services/live-events": "./src/services/live-events.ts",
+    "./services/activity-log": "./src/services/activity-log.ts",
+    "./services/agents": "./src/services/agents.ts"
   },
   "publishConfig": {
     "access": "public",

@@ -1,0 +1,64 @@
+## Codebase Patterns
+- NestJS controllers use `@Controller()` without prefix; routes are full paths like `agents/me`
+- Services inject repositories via `@Inject(AGENT_REPO)` with symbol tokens
+- Agent repository interface lives at `core/ports/agent.repository.ts`, Drizzle impl at `infrastructure/database/drizzle-agent.repository.ts`
+- Multiple controllers per module: register all in module's `controllers` array (see IssuesModule pattern)
+- `redactEventPayload` from `@paperclipai/server/redaction` is used to mask secrets in config views
+- Issue entity doesn't include `activeRun` — it's hydrated at query level in old server, access via `(issue as unknown as Record<string, unknown>).activeRun`
+- Config revision queries use `agentConfigRevisions` table from `@paperclipai/db`
+- Agent module imports other modules (ApprovalsModule, SecretsModule, IssuesModule) for cross-service access
+- Actor type uses `userId` (not `actorId`) and `agentId` fields
+- Repository `update()` method supports `recordRevision` option for config change audit trail
+- Old server service factories (heartbeatService, agentService) can be bridged via sub-exports in server/package.json `exports` field
+- `logActivity` from `@paperclipai/server/services/activity-log` for direct DB activity logging (matches old server pattern)
+- When return types reference unexported internal types (e.g. agent-permissions.ts), add explicit `Promise<Record<string, unknown>>` annotation to avoid TS2742
+
+---
+
+## 2026-03-18 12:23 - US-036
+- Implemented agents-config controller and service for agent self-identity and configuration read
+- Files created:
+  - `server-v2/src/modules/agents/agents-config.controller.ts` (59 lines)
+  - `server-v2/src/modules/agents/agents-config.service.ts` (125 lines)
+- Files modified:
+  - `server-v2/src/core/ports/agent.repository.ts` — added `listConfigRevisions`, `getConfigRevision` to interface
+  - `server-v2/src/infrastructure/database/drizzle-agent.repository.ts` — added Drizzle query implementations
+  - `server-v2/src/modules/agents/agents.module.ts` — registered new controller/service, added IssuesModule import
+- Routes: GET agents/me, GET agents/me/inbox-lite, GET agents/:id/configuration, GET agents/:id/config-revisions, GET agents/:id/config-revisions/:revisionId, GET companies/:companyId/agent-configurations
+- **Learnings for future iterations:**
+  - Issue entity type doesn't have activeRun field; need to cast through unknown for runtime-hydrated fields
+  - No circular dependency between AgentsModule and IssuesModule currently
+  - Redaction helpers (redactAgentConfiguration, redactConfigRevision, redactRevisionSnapshot) are local to the service, matching old server's pattern
+---
+
+## 2026-03-18 12:27 - US-037
+- Added POST agents/:id/config-revisions/:revisionId/rollback endpoint
+- Files modified:
+  - `server-v2/src/core/ports/agent.repository.ts` — added `rollbackConfigRevision` to interface
+  - `server-v2/src/infrastructure/database/drizzle-agent.repository.ts` — added rollback impl with redacted marker check + config patch extraction
+  - `server-v2/src/modules/agents/agents-config.service.ts` — added rollback service method
+  - `server-v2/src/modules/agents/agents-config.controller.ts` — added POST route
+- **Learnings for future iterations:**
+  - Rollback uses `update()` with `recordRevision` option to create audit trail, same as old server's `updateAgent` pattern
+  - `containsRedactedMarker` checks for `***REDACTED***` string recursively — prevents rollback of already-redacted snapshots
+  - `configPatchFromSnapshot` validates required fields (name, role, adapterType, budgetMonthlyCents) before extracting patch
+  - Actor type has `userId` not `actorId` — different from old server's `getActorInfo` which uses `actorId`
+---
+
+## 2026-03-18 12:30 - US-038
+- Implemented agents-runtime controller and service for runtime state, sessions, permissions, instructions
+- Files created:
+  - `server-v2/src/modules/agents/agents-runtime.controller.ts` (71 lines)
+  - `server-v2/src/modules/agents/agents-runtime.service.ts` (207 lines)
+  - `server-v2/src/modules/agents/agents-runtime.helpers.ts` (42 lines) — extracted utility functions
+- Files modified:
+  - `server-v2/src/modules/agents/agents.module.ts` — registered AgentsRuntimeController + AgentsRuntimeService
+  - `server/package.json` — added sub-exports for `./services/activity-log` and `./services/agents`
+- Routes: GET agents/:id/runtime-state, GET agents/:id/task-sessions, POST agents/:id/runtime-state/reset-session, PATCH agents/:id/permissions, PATCH agents/:id/instructions-path
+- **Learnings for future iterations:**
+  - Old server factories (agentService, heartbeatService) need sub-export entries in server/package.json to be importable by server-v2
+  - `logActivity` is in `@paperclipai/server/services/activity-log` (not activity)
+  - `updatePermissions` return type references internal `agent-permissions.ts` — explicit `Promise<Record<string, unknown>>` annotation needed
+  - `assertCanManageInstructionsPath` checks board type, self-agent, or chain-of-command ancestry
+  - Instructions path resolution: absolute paths pass through, relative paths resolve against adapterConfig.cwd
+---

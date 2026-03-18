@@ -1,0 +1,71 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  UsePipes,
+} from '@nestjs/common';
+
+import {
+  resetAgentSessionSchema,
+  updateAgentPermissionsSchema,
+  updateAgentInstructionsPathSchema,
+} from '@paperclipai/shared';
+
+import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
+import { ZodValidationPipe } from '../../common/pipes/index.js';
+import type { Actor } from '../../common/types/actor.types.js';
+import { AgentsRuntimeService } from './agents-runtime.service.js';
+
+@Controller()
+export class AgentsRuntimeController {
+  constructor(@Inject(AgentsRuntimeService) private readonly runtimeService: AgentsRuntimeService) {}
+
+  /** GET /agents/:id/runtime-state */
+  @Get('agents/:id/runtime-state')
+  getRuntimeState(@Param('id') id: string) {
+    return this.runtimeService.getRuntimeState(id);
+  }
+
+  /** GET /agents/:id/task-sessions */
+  @Get('agents/:id/task-sessions')
+  listTaskSessions(@Param('id') id: string) {
+    return this.runtimeService.listTaskSessions(id);
+  }
+
+  /** POST /agents/:id/runtime-state/reset-session */
+  @Post('agents/:id/runtime-state/reset-session')
+  @UsePipes(new ZodValidationPipe(resetAgentSessionSchema))
+  resetSession(
+    @Param('id') id: string,
+    @Body() body: { taskKey?: string },
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.runtimeService.resetRuntimeSession(id, body, actor);
+  }
+
+  /** PATCH /agents/:id/permissions */
+  @Patch('agents/:id/permissions')
+  @UsePipes(new ZodValidationPipe(updateAgentPermissionsSchema))
+  updatePermissions(
+    @Param('id') id: string,
+    @Body() body: { canCreateAgents: boolean },
+    @CurrentActor() actor: Actor,
+  ): Promise<Record<string, unknown>> {
+    return this.runtimeService.updatePermissions(id, body, actor);
+  }
+
+  /** PATCH /agents/:id/instructions-path */
+  @Patch('agents/:id/instructions-path')
+  @UsePipes(new ZodValidationPipe(updateAgentInstructionsPathSchema))
+  updateInstructionsPath(
+    @Param('id') id: string,
+    @Body() body: { path: string | null; adapterConfigKey?: string },
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.runtimeService.updateInstructionsPath(id, body, actor);
+  }
+}
