@@ -44,7 +44,9 @@
     "./services/projects": "./src/services/projects.ts",
     "./adapters/utils": "./src/adapters/utils.ts",
     "./services/plugin-dev-watcher": "./src/services/plugin-dev-watcher.ts",
-    "./services/plugin-worker-manager": "./src/services/plugin-worker-manager.ts"
+    "./services/plugin-worker-manager": "./src/services/plugin-worker-manager.ts",
+    "./storage/local-disk-provider": "./src/storage/local-disk-provider.ts",
+    "./storage/service": "./src/storage/service.ts"
   },
   "publishConfig": {
     "access": "public",
