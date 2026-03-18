@@ -16,6 +16,7 @@ import type { Actor } from '../../../common/types/actor.types.js';
 import type { JoinRequest } from '../../../core/entities/join-request.entity.js';
 import { tokenHashesMatch, toJoinRequestResponse } from '../utils/index.js';
 import { hashToken } from '../utils/invite-token.utils.js';
+import { resolveJoinRequestAgentManagerId } from '../utils/join-request-manager.utils.js';
 
 function isLocalImplicit(actor: Actor): boolean {
   return actor.type === 'board' && actor.source === 'local_implicit';
@@ -50,16 +51,6 @@ function grantsFromDefaults(
     });
   }
   return result;
-}
-
-/** Find CEO agent to be manager for newly joined agents */
-function resolveJoinRequestAgentManagerId(
-  candidates: Array<{ id: string; role: string; reportsTo: string | null }>,
-): string | null {
-  const ceoCandidates = candidates.filter((c) => c.role === 'ceo');
-  if (ceoCandidates.length === 0) return null;
-  const rootCeo = ceoCandidates.find((c) => c.reportsTo === null);
-  return (rootCeo ?? ceoCandidates[0] ?? null)?.id ?? null;
 }
 
 @Injectable()

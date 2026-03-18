@@ -30,6 +30,11 @@
 - Routes outside `/api` prefix (e.g. `_plugins`) need to be added to `exclude` array in `app.setGlobalPrefix('api', { exclude: [...] })` in main.ts
 - Plugin manifest is strongly typed (`PaperclipPluginManifestV1`) — access `manifestJson.entrypoints.ui` directly, don't cast to Record
 - PLUGIN_REGISTRY from PluginBridgeModule (global) is available in any module without explicit import
+- Test helper (`__tests__/nestjs-test-helper.ts`) must set `WsAdapter` — same as main.ts — or NestJS calls process.exit(1)
+- Test helper exports: `createTestAgent()` (supertest agent), `getTestApp()` (raw app), `closeTestApp()` (cleanup in afterAll)
+- Use `toMatchObject` for health/response assertions — v2 health endpoint returns extended fields beyond `{ status: 'ok' }`
+- Extract private pure functions to `*.utils.ts` files when tests need access — keeps code testable and DRY
+- `buildInviteOnboardingTextDocument` in server-v2 uses baseUrl string param (not Express Request) — adapts for NestJS decoupling
 
 ---
 
@@ -294,4 +299,47 @@
   - `resolvePluginUiDir` copied verbatim from old server — handles npm installs, scoped packages, and local-path installs
   - Dev proxy includes SSRF protection (loopback-only) and path traversal guards (decode + protocol check)
   - Static file serving uses symlink-resolved path containment check to prevent traversal
+---
+
+## 2026-03-18 13:57 - US-051
+- Created shared NestJS test infrastructure for server-v2
+- Files created:
+  - `server-v2/src/__tests__/nestjs-test-helper.ts` (67 lines) — createTestAgent, getTestApp, closeTestApp
+  - `server-v2/src/__tests__/health.test.ts` (14 lines) — smoke test verifying helper works
+  - `server-v2/vitest.config.ts` (7 lines) — vitest config targeting __tests__ directory
+- Files modified:
+  - `server-v2/package.json` — added supertest + @types/supertest devDeps, test/test:watch scripts
+  - `vitest.config.ts` (root) — added server-v2 to workspace projects
+- **Learnings for future iterations:**
+  - WsAdapter must be set in test helper (same as main.ts) otherwise NestJS tries to load socket.io and calls process.exit(1)
+  - Health endpoint returns extended object (status, authReady, deploymentMode, etc.) — use `toMatchObject` not `toEqual` for partial assertions
+  - Test helper caches app instance for reuse across tests in a single vitest run
+  - `__tests__` directory already excluded from tsconfig.json compilation
+---
+
+## 2026-03-18 14:08 - US-052
+- Adapted 8 agent-related test files from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/agent-auth-jwt.test.ts` — imports from `@paperclipai/server/agent-auth-jwt`
+  - `server-v2/src/__tests__/agent-shortname-collision.test.ts` — tests extracted utils
+  - `server-v2/src/__tests__/hire-hook.test.ts` — placeholder (bridge not yet implemented)
+  - `server-v2/src/__tests__/invite-accept-gateway-defaults.test.ts` — tests openclaw-defaults.utils
+  - `server-v2/src/__tests__/invite-accept-replay.test.ts` — tests replay/merge utils
+  - `server-v2/src/__tests__/invite-expiry.test.ts` — tests invite-token.utils
+  - `server-v2/src/__tests__/invite-join-manager.test.ts` — tests extracted manager resolver
+  - `server-v2/src/__tests__/invite-onboarding-text.test.ts` — tests new text document builder
+  - `server-v2/src/modules/agents/agent-shortname.utils.ts` — extracted from drizzle-agent.repository.ts
+  - `server-v2/src/modules/access/utils/join-request-manager.utils.ts` — extracted from membership.service.ts
+  - `server-v2/src/modules/access/utils/onboarding-text-document.utils.ts` — ported from old server routes/access.ts
+- Files modified:
+  - `server-v2/src/infrastructure/database/drizzle-agent.repository.ts` — imports deduplicateAgentName from utils
+  - `server-v2/src/modules/access/services/membership.service.ts` — imports resolveJoinRequestAgentManagerId from utils
+  - `server-v2/src/modules/access/utils/index.ts` — added new exports
+- 28 tests passing across 8 files
+- **Learnings for future iterations:**
+  - Pure function tests don't need NestJS test helper — only HTTP route tests do
+  - When extracting private functions to shared utils, update all callers' imports and verify typecheck
+  - `buildInviteOnboardingTextDocument` wraps `buildInviteOnboardingManifest` with text formatting — server-v2 version uses baseUrl string instead of Express Request
+  - hire-hook test is a placeholder — `notifyHireApproved` needs adapter bridge (future US)
+  - agent-auth-jwt functions stay in old server package; server-v2 imports via `@paperclipai/server/agent-auth-jwt`
 ---

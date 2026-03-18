@@ -22,9 +22,11 @@ export {
   buildInviteOnboardingManifest,
   mergeInviteDefaults,
 } from './onboarding-manifest.utils.js';
+export { buildInviteOnboardingTextDocument } from './onboarding-text-document.utils.js';
 export {
   requestBaseUrl,
   requestIp,
   toJoinRequestResponse,
 } from './request-helpers.utils.js';
 export { probeInviteResolutionTarget } from './probe-invite-resolution.utils.js';
+export { resolveJoinRequestAgentManagerId } from './join-request-manager.utils.js';

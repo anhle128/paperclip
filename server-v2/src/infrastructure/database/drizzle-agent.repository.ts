@@ -22,6 +22,7 @@ import type {
   ResolveByReferenceResult,
 } from '../../core/ports/agent.repository.js';
 import type { Agent } from '../../core/entities/agent.entity.js';
+import { deduplicateAgentName } from '../../modules/agents/agent-shortname.utils.js';
 
 /** Normalize raw permissions based on role defaults */
 function normalizePermissions(permissions: unknown, role: string): Record<string, unknown> & { canCreateAgents: boolean } {
@@ -42,30 +43,6 @@ function normalizeAgentRow(row: typeof agents.$inferSelect): AgentWithUrlKey {
     urlKey: normalizeAgentUrlKey(row.name) ?? row.id,
     permissions: normalizePermissions(row.permissions, row.role),
   } as AgentWithUrlKey;
-}
-
-/** Deduplicate agent name if shortname collision exists */
-function deduplicateAgentName(
-  candidateName: string,
-  existingAgents: { id: string; name: string; status: string }[],
-): string {
-  const candidateShortname = normalizeAgentUrlKey(candidateName);
-  if (!candidateShortname) return candidateName;
-
-  const hasCollision = existingAgents.some(
-    (a) => a.status !== 'terminated' && normalizeAgentUrlKey(a.name) === candidateShortname,
-  );
-  if (!hasCollision) return candidateName;
-
-  for (let i = 2; i <= 100; i++) {
-    const suffixed = `${candidateName} ${i}`;
-    const suffixedKey = normalizeAgentUrlKey(suffixed);
-    const collision = existingAgents.some(
-      (a) => a.status !== 'terminated' && normalizeAgentUrlKey(a.name) === suffixedKey,
-    );
-    if (!collision) return suffixed;
-  }
-  return `${candidateName} ${Date.now()}`;
 }
 
 const CONFIG_REVISION_FIELDS = [
