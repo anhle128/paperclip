@@ -36,6 +36,9 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - Agent shortname resolution: normalizeAgentUrlKey() from @paperclipai/shared; resolveByReference handles UUID vs shortname with ambiguity detection
 - Agent CRUD auth: list/create use CompanyMemberGuard, delete uses BoardMutationGuard, update uses service-level permission checks (self/CEO/creator)
 - Old server uses mixed route paths for CRUD: /companies/:companyId/X for list+create, /X/:id for get+update+delete
+- @Optional() on guard constructor params for DI tokens that may be null (e.g., SESSION_RESOLVER in local_trusted mode)
+- AuthModule.register() is a dynamic module pattern — use when providers need async factory functions
+- Better Auth routes: @All('*path') + @Public() for catch-all proxy to Better Auth's Node handler
 - Companies routes all under /companies/* prefix (list, stats, get, create, update, archive, delete) — no mixed paths like goals
 - Company create uses unique issuePrefix allocation with retry loop on constraint violation (companies_issue_prefix_idx)
 - Company remove cascades deletion through all child tables in dependency order within a transaction
@@ -68,6 +71,11 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - Permission-gated routes: use assertCompanyPermission pattern in service layer (hasPermission for agents, canUser for board users, bypass for local_implicit)
 - When controller exceeds 200 LOC, split into separate controller files (e.g., access-membership.controller.ts) registered in same module
 - Repo delegation pattern: main repo instantiates sub-repo in constructor and delegates method calls (alternative to useFactory composition)
+- Plugin bridge: use dedicated barrel files (plugin-barrel.ts) for sub-exports to avoid leaking unrelated exports
+- PluginBridgeModule (@Global) bridges old server plugin factories into NestJS DI; inject via PLUGIN_* Symbol tokens from infrastructure/plugin-bridge/
+- When old server factory return types can't be named by TS, add explicit return type annotations (`: unknown`) to controller methods
+- Plugin webhook routes need @Public() decorator (external callers); SSE endpoints need @Res() for manual response handling
+- ActorType is 'board'|'agent'|'none'; local_implicit is ActorSource (check actor.source, not actor.type)
 
 ---
 
@@ -555,4 +563,70 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - Board claim only activates in "authenticated" deployment mode when only local-board admin exists
   - Instance admin guard pattern: local_implicit always passes, otherwise check isInstanceAdmin via repo
   - Board claim claim() performs a DB transaction: promote user → remove local-board → add owner membership to all companies
+---
+
+## 2026-03-18 00:45 - US-029
+- Added barrel exports to server/src/services/index.ts for all plugin factory functions and types
+- Created server/src/services/plugin-barrel.ts as dedicated sub-export to avoid exposing all services
+- Added "./services/plugins" sub-export to server/package.json pointing to plugin-barrel.ts
+- Created server-v2/src/infrastructure/plugin-bridge/plugin-bridge.module.ts as @Global() NestJS module
+- All 8 plugin factories wrapped as NestJS providers with proper dependency injection chains
+- Updated infrastructure/index.ts barrel and AppModule imports
+- Files created: server/src/services/plugin-barrel.ts, server-v2/src/infrastructure/plugin-bridge/plugin-bridge.module.ts, server-v2/src/infrastructure/plugin-bridge/index.ts
+- Files modified: server/src/services/index.ts, server/package.json, server-v2/src/infrastructure/index.ts, server-v2/src/app.module.ts
+- **Learnings for future iterations:**
+  - Plugin factories have a dependency graph: eventBus+workerManager are stateless, loader+jobStore need db, lifecycle needs db+workerManager, scheduler needs db+jobStore+workerManager, toolDispatcher needs db+workerManager+lifecycle, coordinator needs db+lifecycle+scheduler+jobStore
+  - Use dedicated barrel files for sub-exports to avoid leaking unrelated exports (plugin-barrel.ts vs services/index.ts)
+  - pluginLifecycleManager accepts either a PluginLoader directly (legacy) or an options object with { workerManager } (new form)
+---
+
+## 2026-03-18 00:49 - US-030
+- Created PluginsModule with 4 controllers split by concern (CRUD, config, bridge, jobs/webhooks)
+- Added pluginRegistryService, getPluginUiContributionMetadata, validateInstanceConfig, createPluginStreamBus to barrel exports
+- Added PLUGIN_REGISTRY and PLUGIN_STREAM_BUS providers to PluginBridgeModule
+- Files created: server-v2/src/modules/plugins/{index,plugins.module,plugins.service,plugins-crud.controller,plugins-config.controller,plugins-bridge.controller,plugins-jobs-webhooks.controller}.ts
+- Files modified: server/src/services/plugin-barrel.ts, server-v2/src/infrastructure/plugin-bridge/{index,plugin-bridge.module}.ts, server-v2/src/modules/index.ts, server-v2/src/app.module.ts
+- **Learnings for future iterations:**
+  - When old server factory return types can't be named by TS (cross-package type inference), add explicit return type annotations (`: unknown` or `: Promise<unknown>`) to controller methods
+  - pluginRegistryService(db) returns an object with methods (getById, getByKey, listInstalled, listByStatus, getConfig, upsertConfig) — wrap via PLUGIN_REGISTRY DI token
+  - Plugin routes are huge (~2000 LOC in old server); split NestJS controllers by concern area to stay under 200 LOC each
+  - Webhook routes need @Public() decorator since external callers don't have board auth
+  - SSE streaming endpoints need @Res() decorator and manual response handling (bypass NestJS response serialization)
+  - `renderEnvironment` field requires `as never` cast when bridging between loosely typed workerManager.call and strict PluginLauncherRenderContextSnapshot type
+  - ActorType is 'board'|'agent'|'none'; local_implicit is an ActorSource, not ActorType — check actor.source for local_implicit
+---
+
+## 2026-03-18 01:01 - US-031
+- Created infrastructure/heartbeat/ with HeartbeatService, HeartbeatModule, barrel index
+- HeartbeatService wraps old server's heartbeatService() factory and reconcilePersistedRuntimeServicesOnStartup()
+- onModuleInit: reconciles stale runtime services → reaps orphaned runs → resumes queued runs → starts scheduler interval
+- onModuleDestroy: clears scheduler interval
+- Added sub-exports to old server package.json: `./services/heartbeat`, `./services/workspace-runtime`
+- Wired HeartbeatModule into AppModule imports
+- Files changed: server/package.json, server-v2/src/infrastructure/heartbeat/*.ts, server-v2/src/infrastructure/index.ts, server-v2/src/app.module.ts
+- **Learnings for future iterations:**
+  - heartbeatService(db) returns an object with methods: list, getRun, getRuntimeState, invoke, wakeup, reapOrphanedRuns, resumeQueuedRuns, tickTimers, cancelRun, etc.
+  - reconcilePersistedRuntimeServicesOnStartup marks stale local_process workspace runtime services as stopped
+  - Old server startup: reconcile → reap orphans → resume queued → setInterval(tickTimers + periodic reap+resume)
+  - heartbeatSchedulerIntervalMs and heartbeatSchedulerEnabled come from Config
+---
+
+## 2026-03-18T01:10 - US-032
+- Created infrastructure/auth/auth.module.ts — @Global() module with Better Auth adapter
+  - Dynamic register() factory: creates BetterAuth instance, session resolvers in authenticated mode
+  - onModuleInit: ensures local-board principal in local_trusted mode
+- Created infrastructure/auth/auth.tokens.ts — DI tokens (BETTER_AUTH_INSTANCE, SESSION_RESOLVER, etc.)
+- Created infrastructure/auth/better-auth.controller.ts — proxies /api/auth/* to Better Auth handler
+- Wired session resolution into ActorGuard (was TODO placeholder from US-005)
+  - Authenticated mode: resolves session → loads user roles + company memberships → sets board actor
+  - Matches old server middleware/auth.ts session resolution logic exactly
+- Added sub-exports to old server package.json: `./auth/better-auth`, `./board-claim`
+- Registered AuthModule.register() in AppModule imports (after ConfigModule+DatabaseModule, before feature modules)
+- Files changed: server/package.json, server-v2/src/infrastructure/auth/*.ts, server-v2/src/infrastructure/index.ts, server-v2/src/common/guards/actor.guard.ts, server-v2/src/app.module.ts, tasks/prd.json
+- **Learnings for future iterations:**
+  - Better Auth instance creation requires: DB, config, trusted origins list — use createBetterAuthInstance from old server
+  - Session resolver wraps auth.api.getSession() — returns {session, user} or null
+  - @Optional() decorator needed on guard constructor params that may not be provided (SESSION_RESOLVER is null in local_trusted)
+  - BetterAuthController uses @All('*path') + @Public() to catch-all auth routes without ActorGuard interference
+  - AuthModule must come after DatabaseModule in imports (needs DB for onModuleInit local-board setup)
 ---

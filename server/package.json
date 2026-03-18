@@ -22,7 +22,9 @@
     "./services/goals": "./src/services/goals.ts",
     "./services/plugins": "./src/services/plugin-barrel.ts",
     "./services/heartbeat": "./src/services/heartbeat.ts",
-    "./services/workspace-runtime": "./src/services/workspace-runtime.ts"
+    "./services/workspace-runtime": "./src/services/workspace-runtime.ts",
+    "./auth/better-auth": "./src/auth/better-auth.ts",
+    "./board-claim": "./src/board-claim.ts"
   },
   "publishConfig": {
     "access": "public",

@@ -4,17 +4,22 @@ import {
   ExecutionContext,
   Inject,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Db } from '@paperclipai/db';
 import { agentApiKeys, agents, companyMemberships, instanceUserRoles } from '@paperclipai/db';
 import { verifyLocalAgentJwt } from '@paperclipai/server/agent-auth-jwt';
+import pino from 'pino';
 
 import { DATABASE } from '../../infrastructure/database/index.js';
 import { APP_CONFIG, type Config } from '../../config/index.js';
+import { SESSION_RESOLVER, type SessionResolver } from '../../infrastructure/auth/index.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import { REQUEST_ACTOR_KEY, type Actor } from '../types/index.js';
+
+const logger = pino({ name: 'actor-guard' });
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -34,6 +39,7 @@ export class ActorGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Inject(DATABASE) private readonly db: Db,
     @Inject(APP_CONFIG) private readonly config: Config,
+    @Optional() @Inject(SESSION_RESOLVER) private readonly resolveSession: SessionResolver | null = null,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -63,7 +69,45 @@ export class ActorGuard implements CanActivate {
 
     // No bearer token — try session resolution in authenticated mode
     if (!authHeader?.toLowerCase().startsWith('bearer ')) {
-      // Session resolution will be wired in US-032 (Better Auth integration)
+      if (this.config.deploymentMode === 'authenticated' && this.resolveSession) {
+        try {
+          const session = await this.resolveSession(request);
+          if (session?.user?.id) {
+            const userId = session.user.id;
+            const [roleRow, memberships] = await Promise.all([
+              this.db
+                .select({ id: instanceUserRoles.id })
+                .from(instanceUserRoles)
+                .where(and(eq(instanceUserRoles.userId, userId), eq(instanceUserRoles.role, 'instance_admin')))
+                .then((rows) => rows[0] ?? null),
+              this.db
+                .select({ companyId: companyMemberships.companyId })
+                .from(companyMemberships)
+                .where(
+                  and(
+                    eq(companyMemberships.principalType, 'user'),
+                    eq(companyMemberships.principalId, userId),
+                    eq(companyMemberships.status, 'active'),
+                  ),
+                ),
+            ]);
+            request[REQUEST_ACTOR_KEY] = {
+              type: 'board',
+              userId,
+              companyIds: memberships.map((row) => row.companyId),
+              isInstanceAdmin: Boolean(roleRow),
+              runId: runIdHeader ?? undefined,
+              source: 'session',
+            } satisfies Actor;
+            return true;
+          }
+        } catch (err) {
+          logger.warn(
+            { err, method: request.method, url: request.originalUrl },
+            'Failed to resolve auth session from request headers',
+          );
+        }
+      }
       if (runIdHeader && request[REQUEST_ACTOR_KEY]) {
         request[REQUEST_ACTOR_KEY] = { ...request[REQUEST_ACTOR_KEY], runId: runIdHeader };
       }
