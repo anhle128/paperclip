@@ -31,6 +31,9 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - StorageModule (@Global) bridges old server storage via sub-export `./storage`; inject via STORAGE_SERVICE token
 - Multer in NestJS: use raw multer.single('file') via promise wrapper for multipart uploads (more control than FileInterceptor)
 - CompanyMemberGuard: use @UseGuards(CompanyMemberGuard) for company-scoped routes; use CompanyMemberGuard.assertCompanyAccess(actor, companyId) for entity-scoped routes after fetching entity
+- NestJS enableShutdownHooks() triggers onModuleDestroy on SIGINT/SIGTERM — no manual signal handlers needed
+- DATABASE_CONNECTION_STRING token provides the resolved connection string (external or embedded) for backup scheduler etc.
+- Chained async providers: EmbeddedPostgresService.resolve() → DATABASE_CONNECTION_STRING → DATABASE (createDb)
 - Drizzle `.set()` rejects `null` for nullable columns; cast via `as Partial<typeof table.$inferInsert>` to work around
 - Complex pure utility functions (e.g., OpenClaw normalization) should be extracted into `utils/` subdirectory within the module
 - Agent shortname resolution: normalizeAgentUrlKey() from @paperclipai/shared; resolveByReference handles UUID vs shortname with ambiguity detection
@@ -76,6 +79,8 @@ Started: Tue Mar 17 16:59:25 +07 2026
 - When old server factory return types can't be named by TS, add explicit return type annotations (`: unknown`) to controller methods
 - Plugin webhook routes need @Public() decorator (external callers); SSE endpoints need @Res() for manual response handling
 - ActorType is 'board'|'agent'|'none'; local_implicit is ActorSource (check actor.source, not actor.type)
+- WsAdapter from @nestjs/platform-ws: configure in main.ts via app.useWebSocketAdapter(new WsAdapter(app)); gateway handleConnection receives (WebSocket, IncomingMessage)
+- Add sub-exports to old server package.json for reusing modules: "./services/live-events" → "./src/services/live-events.ts"
 
 ---
 
@@ -629,4 +634,47 @@ Started: Tue Mar 17 16:59:25 +07 2026
   - @Optional() decorator needed on guard constructor params that may not be provided (SESSION_RESOLVER is null in local_trusted)
   - BetterAuthController uses @All('*path') + @Public() to catch-all auth routes without ActorGuard interference
   - AuthModule must come after DatabaseModule in imports (needs DB for onModuleInit local-board setup)
+---
+
+## 2026-03-18 09:51 - US-033
+- Implemented WebSocket gateway for company-scoped live events
+- Files changed:
+  - server-v2/src/infrastructure/realtime/live-events.gateway.ts (new) — NestJS gateway with auth, ping/pong, event subscription
+  - server-v2/src/infrastructure/realtime/realtime.module.ts (new) — @Global module bridging subscribeCompanyLiveEvents
+  - server-v2/src/infrastructure/realtime/realtime.tokens.ts (new) — LIVE_EVENTS_SUBSCRIBE DI token
+  - server-v2/src/infrastructure/realtime/index.ts (new) — barrel exports
+  - server-v2/src/infrastructure/index.ts — added RealtimeModule export
+  - server-v2/src/app.module.ts — added RealtimeModule import
+  - server-v2/src/main.ts — added WsAdapter configuration
+  - server-v2/package.json — added @nestjs/websockets, @nestjs/platform-ws, ws deps
+  - server/package.json — added ./services/live-events sub-export
+- **Learnings for future iterations:**
+  - NestJS WsAdapter from @nestjs/platform-ws required for raw ws WebSocket support
+  - @WebSocketGateway({ path: '/...' }) sets the WS endpoint path
+  - handleConnection receives (client: WebSocket, req: IncomingMessage) with WsAdapter — req has the original upgrade URL for path parsing
+  - Auth during WS is done in handleConnection (not upgrade phase) — close with 1008 code on failure
+  - subscribeCompanyLiveEvents from old server uses EventEmitter per companyId; bridge via async useFactory + dynamic import
+---
+
+## 2026-03-18 09:57 - US-034
+- Implemented embedded PostgreSQL fallback and startup lifecycle for server-v2
+- Files created:
+  - server-v2/src/infrastructure/database/embedded-postgres.service.ts — manages embedded PG lifecycle (init, start, stop, reuse running instance)
+  - server-v2/src/infrastructure/startup/migration.service.ts — handles migration checks on startup
+  - server-v2/src/infrastructure/startup/startup-lifecycle.service.ts — orchestrates startup sequence, deployment validation, banner
+  - server-v2/src/infrastructure/startup/startup.module.ts — startup module
+  - server-v2/src/infrastructure/startup/index.ts — barrel exports
+- Files modified:
+  - server-v2/src/infrastructure/database/database.module.ts — async factory with embedded PG support
+  - server-v2/src/infrastructure/database/index.ts — added new exports
+  - server-v2/src/infrastructure/index.ts — added startup module exports
+  - server-v2/src/app.module.ts — added StartupModule import
+  - server-v2/src/main.ts — added enableShutdownHooks() for graceful cleanup
+  - server-v2/package.json — added detect-port dependency
+- **Learnings for future iterations:**
+  - DatabaseModule uses chained async providers: EmbeddedPostgresService → DATABASE_CONNECTION_STRING → DATABASE
+  - NestJS enableShutdownHooks() triggers onModuleDestroy on SIGINT/SIGTERM — no manual signal handlers needed
+  - embedded-postgres is dynamically imported to avoid hard dependency; detect-port is a direct dep
+  - EmbeddedPostgresService checks postmaster.pid to detect already-running PG from old server
+  - DATABASE_CONNECTION_STRING and STARTUP_DB_INFO tokens exported for use by backup scheduler (US-035)
 ---
