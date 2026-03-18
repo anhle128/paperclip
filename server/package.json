@@ -28,7 +28,11 @@
     "./services/live-events": "./src/services/live-events.ts",
     "./services/activity-log": "./src/services/activity-log.ts",
     "./services/agents": "./src/services/agents.ts",
-    "./services/issues": "./src/services/issues.ts"
+    "./services/issues": "./src/services/issues.ts",
+    "./services/documents": "./src/services/documents.ts",
+    "./services/approvals": "./src/services/approvals.ts",
+    "./routes/approvals": "./src/routes/approvals.ts",
+    "./middleware": "./src/middleware/index.ts"
   },
   "publishConfig": {
     "access": "public",
