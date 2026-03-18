@@ -35,6 +35,15 @@
 - Use `toMatchObject` for health/response assertions — v2 health endpoint returns extended fields beyond `{ status: 'ok' }`
 - Extract private pure functions to `*.utils.ts` files when tests need access — keeps code testable and DRY
 - `buildInviteOnboardingTextDocument` in server-v2 uses baseUrl string param (not Express Request) — adapts for NestJS decoupling
+- Approval tests adapted by mocking `IApprovalRepository` interface — avoids Express/DB stubs, tests NestJS service layer directly
+- Sub-exports added to server/package.json: `./services/documents`, `./services/approvals`, `./routes/approvals`, `./middleware`
+- Sub-exports added to server/package.json: `./adapters/codex-models`, `./adapters/cursor-models` for adapter model test imports
+- Adapter tests are pure function tests importing from `@paperclipai/adapter-*` packages — no NestJS helper needed
+- NestJS guard tests use mock ExecutionContext with `switchToHttp().getRequest()` — no HTTP layer needed
+- HttpExceptionFilter tests use mock ArgumentsHost with mock `response.status().json()` chain
+- Sub-exports added to server/package.json: `./middleware/private-hostname-guard`, `./errors`, `./services/companies`
+- When mocking old server internal imports, use relative path to actual source file, not the package sub-export path
+- Extract controller utility functions to `*.utils.ts` for direct unit testing without HTTP integration
 
 ---
 
@@ -342,4 +351,105 @@
   - `buildInviteOnboardingTextDocument` wraps `buildInviteOnboardingManifest` with text formatting — server-v2 version uses baseUrl string instead of Express Request
   - hire-hook test is a placeholder — `notifyHireApproved` needs adapter bridge (future US)
   - agent-auth-jwt functions stay in old server package; server-v2 imports via `@paperclipai/server/agent-auth-jwt`
+---
+
+## 2026-03-18 14:15 - US-053
+- Adapted 7 issue/approval test files from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/issues-checkout-wakeup.test.ts` — imports `shouldWakeAssigneeOnCheckout` from server-v2's issues-checkout.service
+  - `server-v2/src/__tests__/issues-user-context.test.ts` — imports `deriveIssueUserContext` from `@paperclipai/server/services/issues`
+  - `server-v2/src/__tests__/issue-goal-fallback.test.ts` — imports from `@paperclipai/server/services/issue-goal-fallback`
+  - `server-v2/src/__tests__/documents.test.ts` — imports `extractLegacyPlanBody` from `@paperclipai/server/services/documents`
+  - `server-v2/src/__tests__/attachment-types.test.ts` — imports from `@paperclipai/server/attachment-types`
+  - `server-v2/src/__tests__/approval-routes-idempotency.test.ts` — tests NestJS ApprovalsService idempotent approve/reject with mock repo
+  - `server-v2/src/__tests__/approvals-service.test.ts` — tests NestJS ApprovalsService resolution idempotency with mock repo
+- Files modified:
+  - `server/package.json` — added sub-exports for `./services/documents`, `./services/approvals`, `./routes/approvals`, `./middleware`
+- 35 tests passing across 7 files
+- **Learnings for future iterations:**
+  - Functions already in server-v2 (e.g. `shouldWakeAssigneeOnCheckout`) can be tested by direct import from the module
+  - Functions only in old server can be tested via `@paperclipai/server/*` sub-exports
+  - Approval service tests adapted from Express mock pattern to NestJS pattern — mock `IApprovalRepository` instead of DB stub
+  - Server-v2 ApprovalsService handles race conditions via `updateWhereStatus` returning null + re-fetch check
+  - Add sub-exports to server/package.json for any old server module that server-v2 tests need to import
+---
+
+## 2026-03-18 14:19 - US-054
+- Adapted 2 company/activity test files from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/companies-route-path-guard.test.ts` — HTTP integration test via NestJS test helper, verifies GET /api/companies/issues returns 400
+  - `server-v2/src/__tests__/activity-routes.test.ts` — unit test mocking IActivityRepository + IIssueRepository, verifies identifier resolution before loading runs
+- 2 tests passing across 2 files
+- **Learnings for future iterations:**
+  - companies-route-path-guard is an HTTP-level test (needs full NestJS app) since it tests route matching behavior
+  - activity-routes test adapted from Express mock pattern to NestJS service unit test — mock repos directly, test ActivityService.runsForIssue
+  - `findByIdentifier` on IIssueRepository is optional (`?.`) — mock must provide it explicitly
+---
+
+## 2026-03-18 14:25 - US-055
+- Adapted 8 adapter test files from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/adapter-models.test.ts` — tests listAdapterModels for codex, cursor, opencode adapters
+  - `server-v2/src/__tests__/adapter-session-codecs.test.ts` — tests session codec serialize/deserialize + resume recovery detection
+  - `server-v2/src/__tests__/claude-local-adapter.test.ts` — tests isClaudeMaxTurnsResult detection
+  - `server-v2/src/__tests__/codex-local-adapter.test.ts` — tests parseCodexJsonl, UI stdout parser, CLI formatter
+  - `server-v2/src/__tests__/cursor-local-adapter.test.ts` — tests parseCursorJsonl, UI stdout parser, CLI formatter
+  - `server-v2/src/__tests__/gemini-local-adapter.test.ts` — tests parseGeminiJsonl, UI stdout parser, CLI formatter
+  - `server-v2/src/__tests__/opencode-local-adapter.test.ts` — tests parseOpenCodeJsonl, UI stdout parser, CLI formatter
+  - `server-v2/src/__tests__/openclaw-gateway-adapter.test.ts` — tests execute with mock WS server, pairing, config builder, testEnvironment
+- Files modified:
+  - `server-v2/package.json` — added adapter devDependencies (codex-local, cursor-local, gemini-local, opencode-local, openclaw-gateway, adapter-utils)
+  - `server/package.json` — added sub-exports for `./adapters/codex-models` and `./adapters/cursor-models`
+- 51 tests passing across 8 files
+- **Learnings for future iterations:**
+  - All adapter tests are pure function/unit tests — no NestJS test helper needed
+  - adapter-models test imports from `@paperclipai/server/adapters` (already had sub-export) + new codex-models/cursor-models sub-exports
+  - Other 7 tests import directly from `@paperclipai/adapter-*` packages — just need workspace deps in server-v2/package.json
+  - openclaw-gateway test creates real WebSocket servers on random ports — no mocking needed, tests full protocol flow
+---
+
+## 2026-03-18 14:31 - US-056
+- Adapted 6 middleware/guard test files from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/board-mutation-guard.test.ts` — tests NestJS BoardMutationGuard with mock ExecutionContext (board vs agent vs missing actor)
+  - `server-v2/src/__tests__/error-handler.test.ts` — tests HttpExceptionFilter with HttpException, ZodError, and unknown error cases
+  - `server-v2/src/__tests__/private-hostname-guard.test.ts` — tests old server privateHostnameGuard via `@paperclipai/server/middleware/private-hostname-guard` sub-export
+  - `server-v2/src/__tests__/forbidden-tokens.test.ts` — tests check-forbidden-tokens.mjs script (pure function, same relative path)
+  - `server-v2/src/__tests__/log-redaction.test.ts` — tests redactCurrentUserText/Value via `@paperclipai/server/log-redaction`
+  - `server-v2/src/__tests__/redaction.test.ts` — tests sanitizeRecord/redactEventPayload via `@paperclipai/server/redaction`
+- Files modified:
+  - `server/package.json` — added sub-exports for `./middleware/private-hostname-guard` and `./errors`
+  - `server-v2/package.json` — added `express` devDependency for hostname guard test
+- 24 tests passing across 6 files
+- **Learnings for future iterations:**
+  - NestJS BoardMutationGuard tests use mock ExecutionContext — no HTTP needed, just test canActivate() directly
+  - HttpExceptionFilter tests use mock ArgumentsHost — NestJS Logger.error outputs to stderr but tests still pass
+  - privateHostnameGuard is Express middleware (not yet ported to NestJS) — test via old server sub-export with real Express app
+  - Pure function tests (forbidden-tokens, log-redaction, redaction) copy almost verbatim — just change import paths
+  - Sub-exports added to server/package.json: `./middleware/private-hostname-guard`, `./errors`
+---
+
+## 2026-03-18 14:41 - US-057
+- Adapted 10 service/utility test files (batch 1) from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/costs-service.test.ts` — tests parseDateRange/parseLimit utils extracted from CostsController
+  - `server-v2/src/__tests__/budgets-service.test.ts` — tests budgetService via `@paperclipai/server/services/budgets` with DB stub
+  - `server-v2/src/__tests__/monthly-spend-service.test.ts` — tests companyService/agentService spend hydration via old server sub-exports
+  - `server-v2/src/__tests__/quota-windows-service.test.ts` — tests fetchAllQuotaWindows timeout behavior with mocked adapter registry
+  - `server-v2/src/__tests__/quota-windows.test.ts` — 54 pure function tests (toPercent, fetchClaudeQuota, fetchCodexQuota, readClaudeToken, etc.)
+  - `server-v2/src/__tests__/assets.test.ts` — tests AssetsService with mock IAssetRepository and StorageService
+  - `server-v2/src/__tests__/secrets.test.ts` — tests SecretsService with mocked old server secretService bridge
+  - `server-v2/src/__tests__/dashboard.test.ts` — tests DashboardService with mock IDashboardRepository
+  - `server-v2/src/__tests__/sidebar-badges.test.ts` — tests SidebarBadgesService badge/alert calculation logic
+  - `server-v2/src/modules/costs/costs.utils.ts` — extracted parseDateRange/parseLimit from CostsController for testability
+- Files modified:
+  - `server-v2/src/modules/costs/costs.controller.ts` — imports parseDateRange/parseLimit from costs.utils.ts
+  - `server/package.json` — added sub-export `./services/companies` for monthly-spend test imports
+- 91 tests passing across 10 files (health fails due to DB connection, pre-existing)
+- **Learnings for future iterations:**
+  - When mocking old server internal imports in server-v2 tests, use relative path from test file to actual source (e.g. `../../../server/src/adapters/registry.js`), not the package sub-export path
+  - Extract controller utility functions (date parsing, limit parsing) to `*.utils.ts` for direct unit testing — avoids needing full HTTP integration test
+  - Sub-export added to server/package.json: `./services/companies`
+  - DashboardService and SidebarBadgesService are well-suited for mock-based unit tests since they depend on repository interfaces
+  - SecretsService bridges to old server's secretService — mock both `@paperclipai/server/services/secrets` and `@paperclipai/server/secrets/provider-registry`
 ---
