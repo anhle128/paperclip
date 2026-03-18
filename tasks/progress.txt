@@ -44,6 +44,8 @@
 - Sub-exports added to server/package.json: `./middleware/private-hostname-guard`, `./errors`, `./services/companies`
 - When mocking old server internal imports, use relative path to actual source file, not the package sub-export path
 - Extract controller utility functions to `*.utils.ts` for direct unit testing without HTTP integration
+- Sub-exports added to server/package.json: `./services/heartbeat-run-summary`, `./home-paths`, `./ui-branding`, `./services/projects`, `./adapters/utils`, `./services/plugin-dev-watcher`, `./services/plugin-worker-manager`
+- `@paperclipai/adapter-utils/server-utils` is a direct package import — no server sub-export needed
 
 ---
 
@@ -452,4 +454,28 @@
   - Sub-export added to server/package.json: `./services/companies`
   - DashboardService and SidebarBadgesService are well-suited for mock-based unit tests since they depend on repository interfaces
   - SecretsService bridges to old server's secretService — mock both `@paperclipai/server/services/secrets` and `@paperclipai/server/secrets/provider-registry`
+---
+
+## 2026-03-18 14:47 - US-058
+- Adapted 10 service/utility test files (batch 2) from old server to server-v2
+- Files created:
+  - `server-v2/src/__tests__/heartbeat-run-summary.test.ts` — tests summarizeHeartbeatRunResultJson via `@paperclipai/server/services/heartbeat-run-summary`
+  - `server-v2/src/__tests__/heartbeat-workspace-session.test.ts` — tests resolveRuntimeSessionParamsForWorkspace + shouldResetTaskSessionForWake via `@paperclipai/server/services/heartbeat` and `@paperclipai/server/home-paths`
+  - `server-v2/src/__tests__/workspace-runtime.test.ts` — tests realizeExecutionWorkspace, ensureRuntimeServicesForRun, normalizeAdapterManagedRuntimeServices via `@paperclipai/server/services/workspace-runtime`
+  - `server-v2/src/__tests__/execution-workspace-policy.test.ts` — tests workspace policy helpers via `@paperclipai/server/services/execution-workspace-policy`
+  - `server-v2/src/__tests__/ui-branding.test.ts` — tests worktree branding, favicon rendering, runtime meta via `@paperclipai/server/ui-branding`
+  - `server-v2/src/__tests__/project-shortname-resolution.test.ts` — tests resolveProjectNameForUniqueShortname via `@paperclipai/server/services/projects`
+  - `server-v2/src/__tests__/paperclip-env.test.ts` — tests buildPaperclipEnv via `@paperclipai/server/adapters/utils`
+  - `server-v2/src/__tests__/paperclip-skill-utils.test.ts` — tests listPaperclipSkillEntries + removeMaintainerOnlySkillSymlinks via `@paperclipai/adapter-utils/server-utils`
+  - `server-v2/src/__tests__/plugin-dev-watcher.test.ts` — tests resolvePluginWatchTargets via `@paperclipai/server/services/plugin-dev-watcher`
+  - `server-v2/src/__tests__/plugin-worker-manager.test.ts` — tests formatWorkerFailureMessage + appendStderrExcerpt via `@paperclipai/server/services/plugin-worker-manager`
+- Files modified:
+  - `server/package.json` — added 7 sub-exports: heartbeat-run-summary, home-paths, ui-branding, services/projects, adapters/utils, services/plugin-dev-watcher, services/plugin-worker-manager
+- 44 tests passing across 10 files
+- **Learnings for future iterations:**
+  - All 10 tests are pure function tests — no NestJS test helper needed, just import path changes
+  - Several sub-exports already existed (services/heartbeat, services/workspace-runtime, services/execution-workspace-policy) — only needed 7 new ones
+  - `@paperclipai/adapter-utils/server-utils` already works as a package import — no sub-export needed in server/package.json
+  - workspace-runtime tests create real git repos and HTTP servers — no mocking, tests full integration
+  - paperclip-env test manipulates process.env directly — afterEach cleanup restores originals
 ---
