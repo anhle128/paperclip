@@ -37,4 +37,8 @@ export interface IAgentRepository {
   terminate(id: string): Promise<AgentWithUrlKey | null>;
   /** Transition pending_approval → idle after hire approval */
   activatePendingApproval(id: string): Promise<AgentWithUrlKey | null>;
+  /** List config revisions for an agent ordered by createdAt desc */
+  listConfigRevisions(agentId: string): Promise<Record<string, unknown>[]>;
+  /** Get a single config revision by agent + revision ID */
+  getConfigRevision(agentId: string, revisionId: string): Promise<Record<string, unknown> | null>;
 }

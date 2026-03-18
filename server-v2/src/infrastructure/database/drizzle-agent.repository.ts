@@ -373,6 +373,22 @@ export class DrizzleAgentRepository implements IAgentRepository {
     }
   }
 
+  async listConfigRevisions(agentId: string): Promise<Record<string, unknown>[]> {
+    return this.db
+      .select()
+      .from(agentConfigRevisions)
+      .where(eq(agentConfigRevisions.agentId, agentId))
+      .orderBy(desc(agentConfigRevisions.createdAt));
+  }
+
+  async getConfigRevision(agentId: string, revisionId: string): Promise<Record<string, unknown> | null> {
+    return this.db
+      .select()
+      .from(agentConfigRevisions)
+      .where(and(eq(agentConfigRevisions.agentId, agentId), eq(agentConfigRevisions.id, revisionId)))
+      .then((rows) => rows[0] ?? null);
+  }
+
   private async assertShortnameAvailable(companyId: string, name: string, excludeAgentId?: string): Promise<void> {
     const candidateKey = normalizeAgentUrlKey(name);
     if (!candidateKey) return;
