@@ -4,3 +4,5 @@ export { PluginBridgeModule, PLUGIN_LOADER, PLUGIN_LIFECYCLE_MANAGER, PLUGIN_WOR
 export { HeartbeatModule, HeartbeatService } from './heartbeat/index.js';
 export { AuthModule, BETTER_AUTH_INSTANCE, SESSION_RESOLVER, SESSION_FROM_HEADERS_RESOLVER, AUTH_READY, type SessionResolver, type SessionFromHeadersResolver, type SessionResult } from './auth/index.js';
 export { RealtimeModule, LiveEventsGateway, LIVE_EVENTS_SUBSCRIBE } from './realtime/index.js';
+export { StartupModule, MigrationService, StartupLifecycleService, type MigrationSummary } from './startup/index.js';
+export { EmbeddedPostgresService, DATABASE_CONNECTION_STRING, STARTUP_DB_INFO, type StartupDbInfo } from './database/index.js';

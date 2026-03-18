@@ -9,10 +9,11 @@ import { PluginBridgeModule } from './infrastructure/plugin-bridge/index.js';
 import { HeartbeatModule } from './infrastructure/heartbeat/index.js';
 import { AuthModule } from './infrastructure/auth/index.js';
 import { RealtimeModule } from './infrastructure/realtime/index.js';
+import { StartupModule } from './infrastructure/startup/index.js';
 import { HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule, IssuesModule, AccessModule, PluginsModule } from './modules/index.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule.register(), StorageModule, PluginBridgeModule, HeartbeatModule, RealtimeModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule, IssuesModule, AccessModule, PluginsModule],
+  imports: [ConfigModule, DatabaseModule, AuthModule.register(), StorageModule, PluginBridgeModule, HeartbeatModule, RealtimeModule, StartupModule, HealthModule, DashboardModule, SidebarBadgesModule, GoalsModule, ActivityModule, LlmsModule, CompaniesModule, ProjectsModule, CostsModule, SecretsModule, ApprovalsModule, AssetsModule, AgentsModule, IssuesModule, AccessModule, PluginsModule],
   controllers: [],
   providers: [
     { provide: APP_GUARD, useClass: ActorGuard },

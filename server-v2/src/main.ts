@@ -13,11 +13,18 @@ async function bootstrap() {
     exclude: ['llms/(.*)'],
   });
 
+  // Enable graceful shutdown hooks (SIGINT, SIGTERM).
+  // This triggers onModuleDestroy() on all modules — including
+  // EmbeddedPostgresService (stops embedded PG) and HeartbeatService (clears interval).
+  app.enableShutdownHooks();
+
   const config = app.get<Config>(APP_CONFIG);
   const port = config.port;
 
   await app.listen(port);
-  console.log(`server-v2 listening on http://localhost:${port}`);
 }
 
-bootstrap();
+bootstrap().catch((err) => {
+  console.error('server-v2 failed to start', err);
+  process.exit(1);
+});
