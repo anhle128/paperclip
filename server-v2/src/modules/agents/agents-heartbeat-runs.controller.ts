@@ -13,12 +13,15 @@ import { CompanyMemberGuard } from '../../common/guards/company-member.guard.js'
 import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
 import type { Actor } from '../../common/types/actor.types.js';
 import { AgentsHeartbeatRunsService } from './agents-heartbeat-runs.service.js';
+import { AgentsOrgSchedulerService } from './agents-org-scheduler.service.js';
 
 @Controller()
 export class AgentsHeartbeatRunsController {
   constructor(
     @Inject(AgentsHeartbeatRunsService)
     private readonly heartbeatRunsService: AgentsHeartbeatRunsService,
+    @Inject(AgentsOrgSchedulerService)
+    private readonly orgSchedulerService: AgentsOrgSchedulerService,
   ) {}
 
   /** GET /companies/:companyId/heartbeat-runs */
@@ -77,5 +80,51 @@ export class AgentsHeartbeatRunsController {
     const { companyId, result } = await this.heartbeatRunsService.readRunLog(runId, offset, limitBytes);
     CompanyMemberGuard.assertCompanyAccess(actor!, companyId);
     return result;
+  }
+
+  /** GET /companies/:companyId/live-runs */
+  @Get('companies/:companyId/live-runs')
+  @UseGuards(CompanyMemberGuard)
+  listLiveRuns(
+    @Param('companyId') companyId: string,
+    @Query('minCount') minCount?: string,
+  ) {
+    return this.heartbeatRunsService.listLiveRuns(companyId, minCount);
+  }
+
+  /** GET /issues/:issueId/live-runs */
+  @Get('issues/:issueId/live-runs')
+  async listIssueLiveRuns(
+    @Param('issueId') issueId: string,
+    @CurrentActor() actor: Actor,
+  ) {
+    const { companyId, runs } = await this.heartbeatRunsService.listIssueLiveRuns(issueId);
+    CompanyMemberGuard.assertCompanyAccess(actor, companyId);
+    return runs;
+  }
+
+  /** GET /issues/:issueId/active-run */
+  @Get('issues/:issueId/active-run')
+  async getActiveRun(
+    @Param('issueId') issueId: string,
+    @CurrentActor() actor: Actor,
+  ) {
+    const { companyId, result } = await this.heartbeatRunsService.getActiveRun(issueId);
+    CompanyMemberGuard.assertCompanyAccess(actor, companyId);
+    return result;
+  }
+
+  /** GET /companies/:companyId/org */
+  @Get('companies/:companyId/org')
+  @UseGuards(CompanyMemberGuard)
+  getOrgChart(@Param('companyId') companyId: string) {
+    return this.orgSchedulerService.getOrgChart(companyId);
+  }
+
+  /** GET /instance/scheduler-heartbeats */
+  @Get('instance/scheduler-heartbeats')
+  @UseGuards(BoardMutationGuard)
+  getSchedulerHeartbeats(@CurrentActor() actor: Actor) {
+    return this.orgSchedulerService.getSchedulerHeartbeats(actor);
   }
 }

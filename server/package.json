@@ -27,7 +27,8 @@
     "./board-claim": "./src/board-claim.ts",
     "./services/live-events": "./src/services/live-events.ts",
     "./services/activity-log": "./src/services/activity-log.ts",
-    "./services/agents": "./src/services/agents.ts"
+    "./services/agents": "./src/services/agents.ts",
+    "./services/issues": "./src/services/issues.ts"
   },
   "publishConfig": {
     "access": "public",

@@ -14,6 +14,7 @@ import { AgentsRuntimeService } from './agents-runtime.service.js';
 import { AgentsLifecycleService } from './agents-lifecycle.service.js';
 import { AgentsHeartbeatRunsController } from './agents-heartbeat-runs.controller.js';
 import { AgentsHeartbeatRunsService } from './agents-heartbeat-runs.service.js';
+import { AgentsOrgSchedulerService } from './agents-org-scheduler.service.js';
 
 @Module({
   imports: [ApprovalsModule, SecretsModule, IssuesModule],
@@ -24,6 +25,7 @@ import { AgentsHeartbeatRunsService } from './agents-heartbeat-runs.service.js';
     AgentsRuntimeService,
     AgentsLifecycleService,
     AgentsHeartbeatRunsService,
+    AgentsOrgSchedulerService,
     { provide: AGENT_REPO, useClass: DrizzleAgentRepository },
     { provide: COMPANY_REPO, useClass: DrizzleCompanyRepository },
   ],
