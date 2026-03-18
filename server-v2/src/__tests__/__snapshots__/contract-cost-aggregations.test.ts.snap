@@ -1,0 +1,89 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Contract: GET companies/:companyId/costs/by-agent > response shape matches old server contract 1`] = `
+[
+  {
+    "agentId": "agent-1",
+    "agentName": "Claude Dev",
+    "agentStatus": "active",
+    "apiRunCount": 5,
+    "cachedInputTokens": 30000,
+    "costCents": 8000,
+    "inputTokens": 120000,
+    "outputTokens": 45000,
+    "subscriptionCachedInputTokens": 10000,
+    "subscriptionInputTokens": 50000,
+    "subscriptionOutputTokens": 20000,
+    "subscriptionRunCount": 2,
+  },
+  {
+    "agentId": "agent-2",
+    "agentName": "Codex QA",
+    "agentStatus": "paused",
+    "apiRunCount": 3,
+    "cachedInputTokens": 20000,
+    "costCents": 7000,
+    "inputTokens": 90000,
+    "outputTokens": 35000,
+    "subscriptionCachedInputTokens": 5000,
+    "subscriptionInputTokens": 30000,
+    "subscriptionOutputTokens": 15000,
+    "subscriptionRunCount": 1,
+  },
+]
+`;
+
+exports[`Contract: GET companies/:companyId/costs/by-provider > response shape matches old server contract 1`] = `
+[
+  {
+    "apiRunCount": 6,
+    "biller": "anthropic_api",
+    "billingType": "api",
+    "cachedInputTokens": 40000,
+    "costCents": 10000,
+    "inputTokens": 150000,
+    "model": "claude-sonnet-4-20250514",
+    "outputTokens": 60000,
+    "provider": "anthropic",
+    "subscriptionCachedInputTokens": 0,
+    "subscriptionInputTokens": 0,
+    "subscriptionOutputTokens": 0,
+    "subscriptionRunCount": 0,
+  },
+  {
+    "apiRunCount": 2,
+    "biller": "openai_api",
+    "billingType": "api",
+    "cachedInputTokens": 10000,
+    "costCents": 5000,
+    "inputTokens": 60000,
+    "model": "o3",
+    "outputTokens": 20000,
+    "provider": "openai",
+    "subscriptionCachedInputTokens": 15000,
+    "subscriptionInputTokens": 40000,
+    "subscriptionOutputTokens": 15000,
+    "subscriptionRunCount": 3,
+  },
+]
+`;
+
+exports[`Contract: GET companies/:companyId/costs/finance-summary > response shape matches old server contract 1`] = `
+{
+  "companyId": "company-1",
+  "creditCents": 5000,
+  "debitCents": 25000,
+  "estimatedDebitCents": 3000,
+  "eventCount": 42,
+  "netCents": 20000,
+}
+`;
+
+exports[`Contract: GET companies/:companyId/costs/summary > response shape matches old server contract 1`] = `
+{
+  "budgetCents": 50000,
+  "companyId": "company-1",
+  "spendCents": 15000,
+  "utilizationPercent": 30,
+}
+`;
