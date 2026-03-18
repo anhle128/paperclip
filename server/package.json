@@ -32,7 +32,9 @@
     "./services/documents": "./src/services/documents.ts",
     "./services/approvals": "./src/services/approvals.ts",
     "./routes/approvals": "./src/routes/approvals.ts",
-    "./middleware": "./src/middleware/index.ts"
+    "./middleware": "./src/middleware/index.ts",
+    "./adapters/codex-models": "./src/adapters/codex-models.ts",
+    "./adapters/cursor-models": "./src/adapters/cursor-models.ts"
   },
   "publishConfig": {
     "access": "public",
