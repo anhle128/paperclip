@@ -512,3 +512,16 @@
   - Combine `toMatchSnapshot()` for full shape regression + explicit key/type assertions for readable failure messages
   - Old server response shape: `{ companyId, agents: {active,running,paused,error}, tasks: {open,inProgress,blocked,done}, costs: {monthSpendCents,monthBudgetCents,monthUtilizationPercent}, pendingApprovals, budgets: {activeIncidents,pendingApprovals,pausedAgents,pausedProjects} }`
 ---
+
+## 2026-03-18 15:02 - US-061
+- Created contract snapshot tests for 4 cost aggregation endpoints: summary, by-agent, by-provider, finance-summary
+- Files created:
+  - `server-v2/src/__tests__/contract-cost-aggregations.test.ts` (250 lines) — 12 tests: 4 snapshot + 8 key/type assertions
+  - `server-v2/src/__tests__/__snapshots__/contract-cost-aggregations.test.ts.snap` — vitest snapshots
+- 12 tests passing
+- **Learnings for future iterations:**
+  - CostsService constructor requires mocking 3 old-server bridges: financeService, budgetService, fetchAllQuotaWindows — use vi.mock() before dynamic import
+  - For services that instantiate dependencies in constructor (not injected), use `vi.mock()` + `await import()` pattern for dynamic mock setup
+  - Old server finance-summary shape: `{ companyId, debitCents, creditCents, netCents, estimatedDebitCents, eventCount }`
+  - Object.keys().sort() must match actual JS property insertion order sorted alphabetically — `biller` < `billingType`
+---
