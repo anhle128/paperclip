@@ -1,0 +1,28 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Contract: GET companies/:companyId/org > response shape matches old server contract (snapshot) 1`] = `
+[
+  {
+    "id": "agent-ceo",
+    "name": "CEO Bot",
+    "reports": [
+      {
+        "id": "agent-dev",
+        "name": "Dev Bot",
+        "reports": [],
+        "role": "ic",
+        "status": "active",
+      },
+      {
+        "id": "agent-qa",
+        "name": "QA Bot",
+        "reports": [],
+        "role": "ic",
+        "status": "paused",
+      },
+    ],
+    "role": "ceo",
+    "status": "active",
+  },
+]
+`;
