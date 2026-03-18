@@ -1,19 +1,25 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Inject,
   Param,
   Patch,
   Post,
+  UseGuards,
   UsePipes,
 } from '@nestjs/common';
 
 import {
+  createAgentKeySchema,
   resetAgentSessionSchema,
   updateAgentPermissionsSchema,
   updateAgentInstructionsPathSchema,
 } from '@paperclipai/shared';
+
+import { BoardMutationGuard } from '../../common/guards/board-mutation.guard.js';
 
 import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
 import { ZodValidationPipe } from '../../common/pipes/index.js';
@@ -56,6 +62,33 @@ export class AgentsRuntimeController {
     @CurrentActor() actor: Actor,
   ): Promise<Record<string, unknown>> {
     return this.runtimeService.updatePermissions(id, body, actor);
+  }
+
+  /** GET /agents/:id/keys */
+  @Get('agents/:id/keys')
+  @UseGuards(BoardMutationGuard)
+  listKeys(@Param('id') id: string) {
+    return this.runtimeService.listKeys(id);
+  }
+
+  /** POST /agents/:id/keys */
+  @Post('agents/:id/keys')
+  @HttpCode(201)
+  @UseGuards(BoardMutationGuard)
+  @UsePipes(new ZodValidationPipe(createAgentKeySchema))
+  createKey(
+    @Param('id') id: string,
+    @Body() body: { name: string },
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.runtimeService.createKey(id, body.name, actor);
+  }
+
+  /** DELETE /agents/:id/keys/:keyId */
+  @Delete('agents/:id/keys/:keyId')
+  @UseGuards(BoardMutationGuard)
+  revokeKey(@Param('keyId') keyId: string) {
+    return this.runtimeService.revokeKey(keyId);
   }
 
   /** PATCH /agents/:id/instructions-path */

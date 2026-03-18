@@ -110,6 +110,38 @@ export class AgentsRuntimeService {
     return agent;
   }
 
+  /** GET /agents/:id/keys */
+  async listKeys(id: string) {
+    return this.agentSvc.listKeys(id);
+  }
+
+  /** POST /agents/:id/keys */
+  async createKey(id: string, name: string, actor: Actor) {
+    const key = await this.agentSvc.createApiKey(id, name);
+
+    const agent = await this.agentRepo.findById(id);
+    if (agent) {
+      await logActivity(this.db, {
+        companyId: agent.companyId,
+        actorType: 'user',
+        actorId: actor.userId ?? 'board',
+        action: 'agent.key_created',
+        entityType: 'agent',
+        entityId: agent.id,
+        details: { keyId: key.id, name: key.name },
+      });
+    }
+
+    return key;
+  }
+
+  /** DELETE /agents/:id/keys/:keyId */
+  async revokeKey(keyId: string) {
+    const revoked = await this.agentSvc.revokeKey(keyId);
+    if (!revoked) throw new NotFoundException('Key not found');
+    return { ok: true };
+  }
+
   /** PATCH /agents/:id/instructions-path */
   async updateInstructionsPath(
     id: string,
