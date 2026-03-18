@@ -1,0 +1,31 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Contract: GET companies/:companyId/dashboard > response shape matches old server contract 1`] = `
+{
+  "agents": {
+    "active": 5,
+    "error": 0,
+    "paused": 1,
+    "running": 2,
+  },
+  "budgets": {
+    "activeIncidents": 1,
+    "pausedAgents": 0,
+    "pausedProjects": 1,
+    "pendingApprovals": 2,
+  },
+  "companyId": "company-1",
+  "costs": {
+    "monthBudgetCents": 50000,
+    "monthSpendCents": 15000,
+    "monthUtilizationPercent": 30,
+  },
+  "pendingApprovals": 3,
+  "tasks": {
+    "blocked": 2,
+    "done": 25,
+    "inProgress": 4,
+    "open": 12,
+  },
+}
+`;
