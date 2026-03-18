@@ -24,7 +24,8 @@
     "./services/heartbeat": "./src/services/heartbeat.ts",
     "./services/workspace-runtime": "./src/services/workspace-runtime.ts",
     "./auth/better-auth": "./src/auth/better-auth.ts",
-    "./board-claim": "./src/board-claim.ts"
+    "./board-claim": "./src/board-claim.ts",
+    "./services/live-events": "./src/services/live-events.ts"
   },
   "publishConfig": {
     "access": "public",
