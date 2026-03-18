@@ -500,3 +500,15 @@
   - openclaw-invite-prompt-route adapted from Express integration test to NestJS InviteService unit test — permission logic (CEO check, board invite permission) is now handled by NestJS guards, not route handler
   - Sub-exports added to server/package.json: `./storage/local-disk-provider`, `./storage/service`
 ---
+
+## 2026-03-18 14:58 - US-060
+- Created contract snapshot test for GET companies/:companyId/dashboard endpoint
+- Files created:
+  - `server-v2/src/__tests__/contract-dashboard.test.ts` (103 lines) — 7 tests: snapshot + key/type assertions for all response sections
+  - `server-v2/src/__tests__/__snapshots__/contract-dashboard.test.ts.snap` — vitest snapshot of full response
+- 7 tests passing
+- **Learnings for future iterations:**
+  - Contract snapshot tests use DashboardService directly with mock repo — no NestJS HTTP layer needed since the service is the contract boundary
+  - Combine `toMatchSnapshot()` for full shape regression + explicit key/type assertions for readable failure messages
+  - Old server response shape: `{ companyId, agents: {active,running,paused,error}, tasks: {open,inProgress,blocked,done}, costs: {monthSpendCents,monthBudgetCents,monthUtilizationPercent}, pendingApprovals, budgets: {activeIncidents,pendingApprovals,pausedAgents,pausedProjects} }`
+---
