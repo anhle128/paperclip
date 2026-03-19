@@ -4,7 +4,7 @@ import { ZodError } from 'zod';
 
 /**
  * NestJS pipe that validates input against a Zod schema.
- * Usage: @UsePipes(new ZodValidationPipe(mySchema)) or as param decorator pipe.
+ * Usage: @Body(new ZodValidationPipe(mySchema)) or as param decorator pipe.
  */
 export class ZodValidationPipe implements PipeTransform {
   constructor(private readonly schema: ZodSchema) {}

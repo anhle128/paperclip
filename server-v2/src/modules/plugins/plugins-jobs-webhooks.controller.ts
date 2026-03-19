@@ -13,7 +13,7 @@ import { PluginsService } from './plugins.service.js';
 /**
  * Plugin jobs, webhooks, and dashboard controller.
  */
-@Controller('api/plugins')
+@Controller('plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsJobsWebhooksController {
   constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}

@@ -9,7 +9,6 @@ import {
   Post,
   Res,
   UseGuards,
-  UsePipes,
   NotFoundException,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -51,10 +50,9 @@ export class SecretsController {
 
   @Post('companies/:companyId/secrets')
   @UseGuards(BoardMutationGuard, CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createSecretSchema))
   async create(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateSecretDto,
+    @Body(new ZodValidationPipe(createSecretSchema)) dto: CreateSecretDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
@@ -64,10 +62,9 @@ export class SecretsController {
 
   @Post('secrets/:id/rotate')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(rotateSecretSchema))
   async rotate(
     @Param('id') id: string,
-    @Body() dto: RotateSecretDto,
+    @Body(new ZodValidationPipe(rotateSecretSchema)) dto: RotateSecretDto,
     @CurrentActor() actor: Actor,
   ) {
     const existing = await this.secretsService.getById(id);
@@ -78,10 +75,9 @@ export class SecretsController {
 
   @Patch('secrets/:id')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(updateSecretSchema))
   async update(
     @Param('id') id: string,
-    @Body() dto: UpdateSecretDto,
+    @Body(new ZodValidationPipe(updateSecretSchema)) dto: UpdateSecretDto,
     @CurrentActor() actor: Actor,
   ) {
     const existing = await this.secretsService.getById(id);

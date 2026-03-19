@@ -1,0 +1,548 @@
+{
+  "project": "Paperclip Server V2",
+  "branchName": "ralph/nestjs-server-v2-clean-architecture",
+  "description": "Migrate Paperclip Express server to NestJS with clean architecture in server-v2/ package. Runs alongside old server (:3200 vs :3100), identical API surface, reuses @paperclipai/db via repository pattern.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Scaffold server-v2 package",
+      "description": "As a developer, I want a properly configured server-v2/ NestJS package in the monorepo so that I can start building modules.",
+      "acceptanceCriteria": [
+        "Create server-v2/ directory with package.json (name: @paperclipai/server-v2)",
+        "Dependencies: @nestjs/core, @nestjs/common, @nestjs/platform-express, rxjs, zod, pino, pino-http",
+        "Dev dependencies: @nestjs/cli, @nestjs/testing, vitest",
+        "tsconfig.json extends tsconfig.base.json from monorepo root",
+        "Add server-v2 to pnpm-workspace.yaml",
+        "Add dev:server-v2 script to root package.json",
+        "pnpm install && pnpm build succeeds in server-v2",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Create clean architecture folder structure and core entities",
+      "description": "As a developer, I want a clear folder structure with domain entity interfaces so I know where each type of code belongs.",
+      "acceptanceCriteria": [
+        "server-v2/src/ contains: core/, modules/, infrastructure/, common/, config/ directories",
+        "Each directory has barrel index.ts exports",
+        "core/entities/ has TypeScript interfaces (not classes) for: Company, Agent, Issue, Project, Goal, Approval, Cost, Asset, Activity — derived from @paperclipai/db schema types",
+        "core/ports/ has repository interfaces with Symbol injection tokens (e.g. COMPANY_REPO, AGENT_REPO, ISSUE_REPO, etc.)",
+        "core/ has zero imports from outside core/",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Database module",
+      "description": "As a developer, I need database access via NestJS DI so repositories can use Drizzle.",
+      "acceptanceCriteria": [
+        "Create infrastructure/database/database.module.ts as @Global() module",
+        "Provides Db instance via injection token DATABASE using createDb() from @paperclipai/db",
+        "Connection string resolved from config (same logic as old server config.ts)",
+        "Module exported and importable by feature modules",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Config module",
+      "description": "As a developer, I need typed config values available via DI.",
+      "acceptanceCriteria": [
+        "Create config/config.module.ts wrapping existing loadConfig() from server/src/config.ts",
+        "Provides typed values: port (default 3200), deploymentMode, deploymentExposure, dbUrl, etc.",
+        "Config resolution matches old server: config file → env vars → defaults",
+        "Module is @Global() so all modules can inject it",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Actor guard and CurrentActor decorator",
+      "description": "As a developer, I need request actor resolution so controllers know who is making requests.",
+      "acceptanceCriteria": [
+        "Create common/guards/actor.guard.ts that resolves actor from request (board/agent/none)",
+        "Port auth logic from server/src/middleware/auth.ts: API key hash lookup, JWT verify, session resolve",
+        "Create common/decorators/current-actor.decorator.ts — @CurrentActor() param decorator extracts actor from request",
+        "Create common/decorators/public.decorator.ts — @Public() skips auth for health and public endpoints",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Global pipes, filters, and interceptors",
+      "description": "As a developer, I need consistent validation, error handling, and logging across all endpoints.",
+      "acceptanceCriteria": [
+        "Create common/pipes/zod-validation.pipe.ts — validates request bodies against Zod schemas",
+        "Create common/filters/http-exception.filter.ts — returns { error: string } format matching old server",
+        "Create common/interceptors/logging.interceptor.ts — Pino HTTP logging matching old server format",
+        "Invalid body returns 400 with error message",
+        "Unhandled exceptions return 500 with generic error",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Health module and main.ts bootstrap",
+      "description": "As an operator, I want a health endpoint and working NestJS bootstrap on port 3200.",
+      "acceptanceCriteria": [
+        "Create modules/health/health.module.ts, health.controller.ts, health.service.ts",
+        "GET /api/health returns same JSON shape as old server: { status, deploymentMode, deploymentExposure, authReady, bootstrapStatus, features }",
+        "Create main.ts — bootstraps NestJS app on port 3200 with global pipes/guards/filters",
+        "Server starts and responds to curl http://localhost:3200/api/health",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Dashboard module",
+      "description": "As a UI consumer, I need dashboard stats from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/dashboard/ with controller, service, module files",
+        "DashboardController at /api/dashboard returns same aggregated data shape as old server",
+        "Uses IDashboardRepository port → DrizzleDashboardRepository in infrastructure/database/",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Sidebar badges module",
+      "description": "As a UI consumer, I need badge counts from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/sidebar-badges/ with controller, service, module files",
+        "SidebarBadgesController at /api/sidebar-badges returns badge counts matching old server",
+        "Uses ISidebarBadgesRepository port → DrizzleSidebarBadgesRepository",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Goals module",
+      "description": "As a UI consumer, I need goals CRUD from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/goals/ with controller, service, module, dto/ files",
+        "GoalsController at /api/companies/:companyId/goals — list, get, create, update, delete",
+        "Zod DTOs for create/update request validation",
+        "Uses IGoalRepository port → DrizzleGoalRepository",
+        "Board actor required for mutations via BoardMutationGuard",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Activity module",
+      "description": "As a UI consumer, I need paginated activity logs from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/activity/ with controller, service, module files",
+        "ActivityController at /api/companies/:companyId/activity returns paginated activity log",
+        "Filter DTOs for query parameters (Zod schemas)",
+        "Response shape matches old server exactly",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "LLMs module",
+      "description": "As an external consumer, I need LLM discovery endpoints from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/llms/ with controller and module files",
+        "Serves /llms.txt and /.well-known/ routes",
+        "Returns same static content as old server",
+        "Minimal logic — static content serving only",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Companies module",
+      "description": "As a UI consumer, I need companies CRUD from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/companies/ with controller, service, module, dto/ files",
+        "CompaniesController at /api/companies — list, get, create, update, delete",
+        "Uses ICompanyRepository port → DrizzleCompanyRepository",
+        "Board actor required for mutations (BoardMutationGuard)",
+        "Zod DTOs for create/update validation",
+        "Response shapes match old server exactly",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "Projects module",
+      "description": "As a UI consumer, I need projects CRUD with shortname resolution.",
+      "acceptanceCriteria": [
+        "Create modules/projects/ with controller, service, module, dto/ files",
+        "ProjectsController at /api/companies/:companyId/projects — CRUD operations",
+        "Shortname resolution with collision handling logic preserved from old server",
+        "Uses IProjectRepository port → DrizzleProjectRepository",
+        "Response shapes match old server",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Costs module",
+      "description": "As a UI consumer, I need cost data with budget calculations.",
+      "acceptanceCriteria": [
+        "Create modules/costs/ with controller, service, module files",
+        "CostsController at /api/companies/:companyId/costs",
+        "Budget calculation logic preserved from old server (services/budgets.ts)",
+        "Uses ICostRepository port → DrizzleCostRepository",
+        "Response shapes match old server",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "Secrets module",
+      "description": "As a UI consumer, I need secret management from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/secrets/ with controller, service, module files",
+        "SecretsController at /api/companies/:companyId/secrets — CRUD operations",
+        "Uses existing encrypted provider from server/src/secrets/",
+        "Secret values never returned in plaintext in list/get responses",
+        "Response shapes match old server",
+        "Typecheck passes"
+      ],
+      "priority": 16,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "Approvals module",
+      "description": "As a UI consumer, I need approval workflows from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/approvals/ with controller, service, module, dto/ files",
+        "ApprovalsController at /api/companies/:companyId/approvals",
+        "Approval policy logic and state transitions preserved from old server",
+        "Uses IApprovalRepository port → DrizzleApprovalRepository",
+        "Response shapes match old server",
+        "Typecheck passes"
+      ],
+      "priority": 17,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-018",
+      "title": "Assets module with storage abstraction",
+      "description": "As a UI consumer, I need file upload/download from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/assets/ with controller, service, module files",
+        "Create core/ports/storage.port.ts with IStorageService interface",
+        "Create infrastructure/storage/local-disk.provider.ts implementing IStorageService",
+        "Create infrastructure/storage/s3.provider.ts implementing IStorageService",
+        "AssetsController at /api/companies/:companyId/assets — upload, download, list",
+        "Same multipart upload handling as old server",
+        "Typecheck passes"
+      ],
+      "priority": 18,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-019",
+      "title": "CompanyMember guard",
+      "description": "As a developer, I need reusable authorization for company-scoped routes.",
+      "acceptanceCriteria": [
+        "Create common/guards/company-member.guard.ts",
+        "Validates company membership/ownership same as old server authz logic",
+        "Reusable across all company-scoped modules via @UseGuards(CompanyMemberGuard)",
+        "Typecheck passes"
+      ],
+      "priority": 19,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-020",
+      "title": "Agents module — CRUD and list operations",
+      "description": "As a UI consumer, I need agent listing and basic CRUD from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/agents/ with controller, service, module, dto/ files",
+        "AgentsController at /api/companies/:companyId/agents — list, get, create, update, delete",
+        "Uses IAgentRepository port → DrizzleAgentRepository",
+        "Zod DTOs for create/update validation",
+        "Response shapes match old server for list and get operations",
+        "Typecheck passes"
+      ],
+      "priority": 20,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-021",
+      "title": "Agents module — hire, fire, and status transitions",
+      "description": "As a UI consumer, I need agent hire/fire workflows and status state machine.",
+      "acceptanceCriteria": [
+        "Add hire and fire endpoints to AgentsController",
+        "Agent status transitions preserved: pending_approval → active → terminated",
+        "Approval check integration for hire flow",
+        "Response shapes match old server for hire/fire operations",
+        "Typecheck passes"
+      ],
+      "priority": 21,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-022",
+      "title": "Agents module — adapter registry and test-environment",
+      "description": "As a UI consumer, I need adapter testing and environment checks for agents.",
+      "acceptanceCriteria": [
+        "Add test-environment endpoint to AgentsController",
+        "Bridge adapter registry from existing adapter modules in packages/adapters/",
+        "Adapter test-environment calls invoke existing adapter testEnvironment() methods",
+        "Response shapes match old server",
+        "Typecheck passes"
+      ],
+      "priority": 22,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-023",
+      "title": "Issues module — CRUD and list operations",
+      "description": "As a UI consumer, I need issue listing and basic CRUD from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/issues/ with controller, service, module, dto/ files",
+        "IssuesController at /api/companies/:companyId/issues — list, get, create, update, delete",
+        "Uses IIssueRepository port → DrizzleIssueRepository",
+        "Zod DTOs for create/update validation",
+        "Response shapes match old server for list and get",
+        "Typecheck passes"
+      ],
+      "priority": 23,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-024",
+      "title": "Issues module — status machine and assignment",
+      "description": "As a UI consumer, I need issue status transitions and agent assignment.",
+      "acceptanceCriteria": [
+        "Add status transition endpoints to IssuesController",
+        "Status machine logic preserved from old server (services/issues.ts)",
+        "Assignment to agents with approval integration",
+        "Goal fallback logic preserved",
+        "Typecheck passes"
+      ],
+      "priority": 24,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-025",
+      "title": "Issues module — checkout, wakeup, and file attachments",
+      "description": "As an agent, I need checkout/wakeup sub-routes and file attachment support.",
+      "acceptanceCriteria": [
+        "Add checkout and wakeup sub-routes to IssuesController matching routes/issues-checkout-wakeup.ts",
+        "File attachment upload/download via IStorageService port",
+        "Response shapes match old server for checkout/wakeup/attachment operations",
+        "Typecheck passes"
+      ],
+      "priority": 25,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-026",
+      "title": "Access module — controller and invite service",
+      "description": "As a UI consumer, I need invite management from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/access/ with controller, module, dto/ files",
+        "Create modules/access/services/invite.service.ts — invite CRUD, bootstrap invite",
+        "AccessController at /api/access handles invite-related routes",
+        "Uses IAccessRepository port → DrizzleAccessRepository",
+        "Response shapes match old server for invite operations",
+        "Typecheck passes"
+      ],
+      "priority": 26,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-027",
+      "title": "Access module — membership service",
+      "description": "As a UI consumer, I need membership management (join, leave, role changes).",
+      "acceptanceCriteria": [
+        "Create modules/access/services/membership.service.ts",
+        "Join, leave, and role change operations",
+        "Wire membership routes in AccessController",
+        "Response shapes match old server",
+        "Typecheck passes"
+      ],
+      "priority": 27,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-028",
+      "title": "Access module — role service and board claim",
+      "description": "As a UI consumer, I need role management and one-time board claim flow.",
+      "acceptanceCriteria": [
+        "Create modules/access/services/role.service.ts — instance admin, company roles",
+        "Create modules/access/services/board-claim.service.ts — one-time claim flow",
+        "Deployment mode awareness (local_trusted vs authenticated)",
+        "Board claim flow matches old server exactly",
+        "Wire role and board-claim routes in AccessController",
+        "Typecheck passes"
+      ],
+      "priority": 28,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-029",
+      "title": "Plugin bridge — barrel exports and bridge module",
+      "description": "As a developer, I need old server plugin factories available as NestJS injectables.",
+      "acceptanceCriteria": [
+        "Add barrel exports to server/src/services/index.ts for: pluginLoader, pluginLifecycleManager, createPluginWorkerManager, createPluginJobScheduler, pluginJobStore, createPluginToolDispatcher, createPluginEventBus, createPluginJobCoordinator",
+        "Create infrastructure/plugin-bridge/plugin-bridge.module.ts wrapping factory functions as NestJS providers",
+        "Factory functions importable and injectable in server-v2 modules",
+        "Typecheck passes"
+      ],
+      "priority": 29,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-030",
+      "title": "Plugin routes controller",
+      "description": "As a UI consumer, I need plugin CRUD operations from the new server.",
+      "acceptanceCriteria": [
+        "Create modules/plugins/ with controller, module files",
+        "PluginsController at /api/companies/:companyId/plugins — CRUD, install, uninstall, enable, disable, job, tool operations",
+        "Delegates to PluginBridgeService which calls old factory functions",
+        "Plugin UI static routes bridged similarly",
+        "Response shapes match old server",
+        "Typecheck passes"
+      ],
+      "priority": 30,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-031",
+      "title": "Heartbeat service and workspace runtime",
+      "description": "As an operator, I need heartbeat execution engine and runtime reconciliation.",
+      "acceptanceCriteria": [
+        "Create infrastructure/heartbeat/heartbeat.service.ts wrapping old heartbeat logic from services/heartbeat.ts",
+        "Scheduler ticks on configured interval at app startup",
+        "Orphan reaping and queued run resumption on startup",
+        "Workspace runtime reconciliation runs during onModuleInit lifecycle",
+        "Typecheck passes"
+      ],
+      "priority": 31,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-032",
+      "title": "Better Auth and agent JWT integration",
+      "description": "As a user/agent, I need authentication working on the new server.",
+      "acceptanceCriteria": [
+        "Create infrastructure/auth/auth.module.ts with Better Auth adapter",
+        "Better Auth handler mounted at /api/auth/* in authenticated deployment mode",
+        "Session resolution available to ActorGuard",
+        "Agent JWT verification added to ActorGuard alongside API key and session",
+        "Local trusted mode: implicit local-board principal (no auth required)",
+        "Board claim flow functional",
+        "Typecheck passes"
+      ],
+      "priority": 32,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-033",
+      "title": "WebSocket gateway",
+      "description": "As a UI consumer, I need real-time events from the new server.",
+      "acceptanceCriteria": [
+        "Create infrastructure/realtime/live-events.gateway.ts using @nestjs/websockets",
+        "Company-scoped live events matching old server event shapes",
+        "Deployment mode awareness for auth on WS connections",
+        "Typecheck passes"
+      ],
+      "priority": 33,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-034",
+      "title": "Embedded PostgreSQL and startup lifecycle",
+      "description": "As an operator, I need proper startup sequencing with embedded PG fallback.",
+      "acceptanceCriteria": [
+        "When no DATABASE_URL set, fall back to embedded PostgreSQL (same logic as old server)",
+        "Can connect to already-running embedded PG from old server",
+        "Migration check on startup",
+        "Startup sequence: DB connect → migrations check → auth init → plugin load → heartbeat start → listen",
+        "Shutdown: plugin cleanup → heartbeat stop → embedded PG stop",
+        "Startup banner printed with server-v2 label",
+        "Typecheck passes"
+      ],
+      "priority": 34,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-035",
+      "title": "Database backup scheduler",
+      "description": "As an operator, I need periodic database backups from the new server.",
+      "acceptanceCriteria": [
+        "Periodic backup when backup config enabled",
+        "Uses existing runDatabaseBackup from @paperclipai/db",
+        "Runs on NestJS lifecycle schedule (same interval as old server)",
+        "Typecheck passes"
+      ],
+      "priority": 35,
+      "passes": true,
+      "notes": ""
+    }
+  ]
+}

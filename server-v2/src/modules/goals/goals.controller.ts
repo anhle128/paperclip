@@ -8,7 +8,6 @@ import {
   Patch,
   Post,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 
 import { BoardMutationGuard } from '../../common/guards/board-mutation.guard.js';
@@ -33,20 +32,18 @@ export class GoalsController {
 
   @Post('companies/:companyId/goals')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(createGoalSchema))
   create(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateGoalDto,
+    @Body(new ZodValidationPipe(createGoalSchema)) dto: CreateGoalDto,
   ) {
     return this.goalsService.create(companyId, dto);
   }
 
   @Patch('goals/:id')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(updateGoalSchema))
   update(
     @Param('id') id: string,
-    @Body() dto: UpdateGoalDto,
+    @Body(new ZodValidationPipe(updateGoalSchema)) dto: UpdateGoalDto,
   ) {
     return this.goalsService.update(id, dto);
   }

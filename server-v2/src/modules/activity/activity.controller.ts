@@ -7,7 +7,6 @@ import {
   Post,
   Query,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 
 import { BoardMutationGuard } from '../../common/guards/board-mutation.guard.js';
@@ -36,10 +35,9 @@ export class ActivityController {
 
   @Post('companies/:companyId/activity')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(createActivitySchema))
   create(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateActivityDto,
+    @Body(new ZodValidationPipe(createActivitySchema)) dto: CreateActivityDto,
   ) {
     return this.activityService.create(companyId, dto);
   }

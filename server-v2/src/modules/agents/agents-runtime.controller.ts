@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 
 import {
@@ -50,10 +49,9 @@ export class AgentsRuntimeController {
 
   /** POST /agents/:id/runtime-state/reset-session */
   @Post('agents/:id/runtime-state/reset-session')
-  @UsePipes(new ZodValidationPipe(resetAgentSessionSchema))
   resetSession(
     @Param('id') id: string,
-    @Body() body: { taskKey?: string },
+    @Body(new ZodValidationPipe(resetAgentSessionSchema)) body: { taskKey?: string },
     @CurrentActor() actor: Actor,
   ) {
     return this.runtimeService.resetRuntimeSession(id, body, actor);
@@ -61,10 +59,9 @@ export class AgentsRuntimeController {
 
   /** PATCH /agents/:id/permissions */
   @Patch('agents/:id/permissions')
-  @UsePipes(new ZodValidationPipe(updateAgentPermissionsSchema))
   updatePermissions(
     @Param('id') id: string,
-    @Body() body: { canCreateAgents: boolean },
+    @Body(new ZodValidationPipe(updateAgentPermissionsSchema)) body: { canCreateAgents: boolean },
     @CurrentActor() actor: Actor,
   ): Promise<Record<string, unknown>> {
     return this.runtimeService.updatePermissions(id, body, actor);
@@ -81,10 +78,9 @@ export class AgentsRuntimeController {
   @Post('agents/:id/keys')
   @HttpCode(201)
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(createAgentKeySchema))
   createKey(
     @Param('id') id: string,
-    @Body() body: { name: string },
+    @Body(new ZodValidationPipe(createAgentKeySchema)) body: { name: string },
     @CurrentActor() actor: Actor,
   ) {
     return this.runtimeService.createKey(id, body.name, actor);
@@ -100,10 +96,9 @@ export class AgentsRuntimeController {
   /** POST /agents/:id/wakeup */
   @Post('agents/:id/wakeup')
   @HttpCode(202)
-  @UsePipes(new ZodValidationPipe(wakeAgentSchema))
   wakeup(
     @Param('id') id: string,
-    @Body() body: WakeAgent,
+    @Body(new ZodValidationPipe(wakeAgentSchema)) body: WakeAgent,
     @CurrentActor() actor: Actor,
   ) {
     return this.lifecycleService.wakeup(id, body, actor);
@@ -128,10 +123,9 @@ export class AgentsRuntimeController {
 
   /** PATCH /agents/:id/instructions-path */
   @Patch('agents/:id/instructions-path')
-  @UsePipes(new ZodValidationPipe(updateAgentInstructionsPathSchema))
   updateInstructionsPath(
     @Param('id') id: string,
-    @Body() body: { path: string | null; adapterConfigKey?: string },
+    @Body(new ZodValidationPipe(updateAgentInstructionsPathSchema)) body: { path: string | null; adapterConfigKey?: string },
     @CurrentActor() actor: Actor,
   ) {
     return this.runtimeService.updateInstructionsPath(id, body, actor);

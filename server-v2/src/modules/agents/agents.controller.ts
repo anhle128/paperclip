@@ -10,7 +10,6 @@ import {
   Query,
   Res,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -49,10 +48,9 @@ export class AgentsController {
 
   @Post('companies/:companyId/agents')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createAgentSchema))
   async create(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateAgentDto,
+    @Body(new ZodValidationPipe(createAgentSchema)) dto: CreateAgentDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
@@ -63,10 +61,9 @@ export class AgentsController {
   /** Hire agent — creates with optional approval flow based on company settings */
   @Post('companies/:companyId/agent-hires')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createAgentHireSchema))
   async hire(
     @Param('companyId') companyId: string,
-    @Body() dto: HireAgentDto,
+    @Body(new ZodValidationPipe(createAgentHireSchema)) dto: HireAgentDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
@@ -75,10 +72,9 @@ export class AgentsController {
   }
 
   @Patch('agents/:id')
-  @UsePipes(new ZodValidationPipe(updateAgentSchema))
   update(
     @Param('id') id: string,
-    @Body() dto: UpdateAgentDto,
+    @Body(new ZodValidationPipe(updateAgentSchema)) dto: UpdateAgentDto,
     @CurrentActor() actor: Actor,
   ) {
     return this.agentsService.update(id, dto, actor);
@@ -115,11 +111,10 @@ export class AgentsController {
   /** Test adapter environment — validates adapter config works */
   @Post('companies/:companyId/adapters/:type/test-environment')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(testAdapterEnvironmentSchema))
   testAdapterEnvironment(
     @Param('companyId') companyId: string,
     @Param('type') type: string,
-    @Body() dto: TestAdapterEnvironmentDto,
+    @Body(new ZodValidationPipe(testAdapterEnvironmentSchema)) dto: TestAdapterEnvironmentDto,
   ) {
     return this.agentsService.testAdapterEnvironment(companyId, type, dto);
   }

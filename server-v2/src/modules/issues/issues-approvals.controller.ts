@@ -8,7 +8,6 @@ import {
   Param,
   Post,
   Res,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -38,10 +37,9 @@ export class IssuesApprovalsController {
   }
 
   @Post('issues/:id/approvals')
-  @UsePipes(new ZodValidationPipe(linkIssueApprovalSchema))
   async link(
     @Param('id') id: string,
-    @Body() dto: LinkIssueApprovalDto,
+    @Body(new ZodValidationPipe(linkIssueApprovalSchema)) dto: LinkIssueApprovalDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {

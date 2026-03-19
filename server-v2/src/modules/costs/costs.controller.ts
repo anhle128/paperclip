@@ -9,7 +9,6 @@ import {
   Query,
   Res,
   UseGuards,
-  UsePipes,
   ForbiddenException,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -35,10 +34,9 @@ export class CostsController {
   // --- Cost Events ---
 
   @Post('companies/:companyId/cost-events')
-  @UsePipes(new ZodValidationPipe(createCostEventSchema))
   async createCostEvent(
     @Param('companyId') companyId: string,
-    @Body() body: Record<string, unknown>,
+    @Body(new ZodValidationPipe(createCostEventSchema)) body: Record<string, unknown>,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
@@ -50,10 +48,9 @@ export class CostsController {
 
   @Post('companies/:companyId/finance-events')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(createFinanceEventSchema))
   async createFinanceEvent(
     @Param('companyId') companyId: string,
-    @Body() body: Record<string, unknown>,
+    @Body(new ZodValidationPipe(createFinanceEventSchema)) body: Record<string, unknown>,
     @Res() res: Response,
   ) {
     const event = await this.costsService.createFinanceEvent(companyId, body);
@@ -136,10 +133,9 @@ export class CostsController {
 
   @Post('companies/:companyId/budgets/policies')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(upsertBudgetPolicySchema))
   upsertBudgetPolicy(
     @Param('companyId') companyId: string,
-    @Body() body: Record<string, unknown>,
+    @Body(new ZodValidationPipe(upsertBudgetPolicySchema)) body: Record<string, unknown>,
     @CurrentActor() actor: Actor,
   ) {
     return this.costsService.upsertBudgetPolicy(companyId, body, actor.userId ?? 'board');
@@ -147,11 +143,10 @@ export class CostsController {
 
   @Post('companies/:companyId/budget-incidents/:incidentId/resolve')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(resolveBudgetIncidentSchema))
   resolveIncident(
     @Param('companyId') companyId: string,
     @Param('incidentId') incidentId: string,
-    @Body() body: Record<string, unknown>,
+    @Body(new ZodValidationPipe(resolveBudgetIncidentSchema)) body: Record<string, unknown>,
     @CurrentActor() actor: Actor,
   ) {
     return this.costsService.resolveIncident(companyId, incidentId, body, actor.userId ?? 'board');
@@ -159,10 +154,9 @@ export class CostsController {
 
   @Patch('companies/:companyId/budgets')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(updateBudgetSchema))
   async updateCompanyBudget(
     @Param('companyId') companyId: string,
-    @Body() body: { budgetMonthlyCents: number },
+    @Body(new ZodValidationPipe(updateBudgetSchema)) body: { budgetMonthlyCents: number },
     @CurrentActor() actor: Actor,
   ) {
     // Update company budget and sync policy (bridged through budget service)
@@ -177,10 +171,9 @@ export class CostsController {
   }
 
   @Patch('agents/:agentId/budgets')
-  @UsePipes(new ZodValidationPipe(updateBudgetSchema))
   async updateAgentBudget(
     @Param('agentId') agentId: string,
-    @Body() body: { budgetMonthlyCents: number },
+    @Body(new ZodValidationPipe(updateBudgetSchema)) body: { budgetMonthlyCents: number },
     @CurrentActor() actor: Actor,
   ) {
     if (actor.type === 'agent' && actor.agentId !== agentId) {

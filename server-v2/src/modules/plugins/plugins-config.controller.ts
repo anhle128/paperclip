@@ -10,7 +10,7 @@ import { PluginsService } from './plugins.service.js';
 /**
  * Plugin config controller — get, save, and test plugin instance configuration.
  */
-@Controller('api/plugins')
+@Controller('plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsConfigController {
   constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}

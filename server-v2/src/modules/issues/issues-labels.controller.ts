@@ -9,7 +9,6 @@ import {
   Post,
   Res,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -34,10 +33,9 @@ export class IssuesLabelsController {
   /** POST /companies/:companyId/labels — create a new label */
   @Post('companies/:companyId/labels')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createIssueLabelSchema))
   async createLabel(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateIssueLabelDto,
+    @Body(new ZodValidationPipe(createIssueLabelSchema)) dto: CreateIssueLabelDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {

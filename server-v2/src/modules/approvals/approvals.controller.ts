@@ -8,7 +8,6 @@ import {
   Query,
   Res,
   UseGuards,
-  UsePipes,
   NotFoundException,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -57,10 +56,9 @@ export class ApprovalsController {
 
   @Post('companies/:companyId/approvals')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createApprovalSchema))
   async create(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateApprovalDto,
+    @Body(new ZodValidationPipe(createApprovalSchema)) dto: CreateApprovalDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
@@ -91,10 +89,9 @@ export class ApprovalsController {
 
   @Post('approvals/:id/approve')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(resolveApprovalSchema))
   async approve(
     @Param('id') id: string,
-    @Body() dto: ResolveApprovalDto,
+    @Body(new ZodValidationPipe(resolveApprovalSchema)) dto: ResolveApprovalDto,
   ) {
     const { approval } = await this.approvalsService.approve(
       id,
@@ -106,10 +103,9 @@ export class ApprovalsController {
 
   @Post('approvals/:id/reject')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(resolveApprovalSchema))
   async reject(
     @Param('id') id: string,
-    @Body() dto: ResolveApprovalDto,
+    @Body(new ZodValidationPipe(resolveApprovalSchema)) dto: ResolveApprovalDto,
   ) {
     const { approval } = await this.approvalsService.reject(
       id,
@@ -121,10 +117,9 @@ export class ApprovalsController {
 
   @Post('approvals/:id/request-revision')
   @UseGuards(BoardMutationGuard)
-  @UsePipes(new ZodValidationPipe(requestApprovalRevisionSchema))
   async requestRevision(
     @Param('id') id: string,
-    @Body() dto: RequestApprovalRevisionDto,
+    @Body(new ZodValidationPipe(requestApprovalRevisionSchema)) dto: RequestApprovalRevisionDto,
   ) {
     return this.approvalsService.requestRevision(
       id,
@@ -135,10 +130,9 @@ export class ApprovalsController {
 
   @Post('approvals/:id/resubmit')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(resubmitApprovalSchema))
   async resubmit(
     @Param('id') id: string,
-    @Body() dto: ResubmitApprovalDto,
+    @Body(new ZodValidationPipe(resubmitApprovalSchema)) dto: ResubmitApprovalDto,
     @CurrentActor() actor: Actor,
   ) {
     const raw = await this.approvalsService.getRaw(id);
@@ -159,10 +153,9 @@ export class ApprovalsController {
   }
 
   @Post('approvals/:id/comments')
-  @UsePipes(new ZodValidationPipe(addApprovalCommentSchema))
   async addComment(
     @Param('id') id: string,
-    @Body() dto: AddApprovalCommentDto,
+    @Body(new ZodValidationPipe(addApprovalCommentSchema)) dto: AddApprovalCommentDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {

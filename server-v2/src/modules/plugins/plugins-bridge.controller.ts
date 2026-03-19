@@ -30,7 +30,7 @@ function assertCompanyAccess(req: Request, companyId: string) {
 /**
  * Plugin bridge controller — getData/performAction proxy, tool discovery/execution, SSE streams.
  */
-@Controller('api/plugins')
+@Controller('plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsBridgeController {
   constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}

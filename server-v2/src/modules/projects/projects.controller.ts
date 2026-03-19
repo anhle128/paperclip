@@ -10,7 +10,6 @@ import {
   Post,
   Query,
   Res,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -47,10 +46,9 @@ export class ProjectsController {
   }
 
   @Post('companies/:companyId/projects')
-  @UsePipes(new ZodValidationPipe(createProjectSchema))
   async create(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateProjectDto,
+    @Body(new ZodValidationPipe(createProjectSchema)) dto: CreateProjectDto,
     @Res() res: Response,
   ) {
     const { project } = await this.projectsService.create(companyId, dto);
@@ -58,12 +56,11 @@ export class ProjectsController {
   }
 
   @Patch('projects/:id')
-  @UsePipes(new ZodValidationPipe(updateProjectSchema))
   async update(
     @Param('id') rawId: string,
     @Query('companyId') queryCompanyId: string | undefined,
     @CurrentActor() actor: Actor,
-    @Body() dto: UpdateProjectDto,
+    @Body(new ZodValidationPipe(updateProjectSchema)) dto: UpdateProjectDto,
   ) {
     const companyId = queryCompanyId?.trim() || (actor.type === 'agent' ? actor.companyId : null) || null;
     const id = await this.projectsService.resolveId(rawId, companyId);
@@ -84,12 +81,11 @@ export class ProjectsController {
   }
 
   @Post('projects/:id/workspaces')
-  @UsePipes(new ZodValidationPipe(createProjectWorkspaceSchema))
   async createWorkspace(
     @Param('id') rawId: string,
     @Query('companyId') queryCompanyId: string | undefined,
     @CurrentActor() actor: Actor,
-    @Body() dto: CreateWorkspaceDto,
+    @Body(new ZodValidationPipe(createProjectWorkspaceSchema)) dto: CreateWorkspaceDto,
     @Res() res: Response,
   ) {
     const companyId = queryCompanyId?.trim() || (actor.type === 'agent' ? actor.companyId : null) || null;
@@ -100,13 +96,12 @@ export class ProjectsController {
   }
 
   @Patch('projects/:id/workspaces/:workspaceId')
-  @UsePipes(new ZodValidationPipe(updateProjectWorkspaceSchema))
   async updateWorkspace(
     @Param('id') rawId: string,
     @Param('workspaceId') workspaceId: string,
     @Query('companyId') queryCompanyId: string | undefined,
     @CurrentActor() actor: Actor,
-    @Body() dto: UpdateWorkspaceDto,
+    @Body(new ZodValidationPipe(updateProjectWorkspaceSchema)) dto: UpdateWorkspaceDto,
   ) {
     const companyId = queryCompanyId?.trim() || (actor.type === 'agent' ? actor.companyId : null) || null;
     const id = await this.projectsService.resolveId(rawId, companyId);

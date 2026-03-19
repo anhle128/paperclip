@@ -9,7 +9,6 @@ import {
   Param,
   Put,
   Res,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -48,11 +47,10 @@ export class IssuesDocumentsController {
 
   /** PUT /issues/:id/documents/:key — create or update a document */
   @Put('issues/:id/documents/:key')
-  @UsePipes(new ZodValidationPipe(upsertIssueDocumentSchema))
   async upsertDocument(
     @Param('id') id: string,
     @Param('key') key: string,
-    @Body() dto: UpsertIssueDocumentDto,
+    @Body(new ZodValidationPipe(upsertIssueDocumentSchema)) dto: UpsertIssueDocumentDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {

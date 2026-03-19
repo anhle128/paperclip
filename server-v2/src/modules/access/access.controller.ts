@@ -9,7 +9,6 @@ import {
   Req,
   Res,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
@@ -51,10 +50,9 @@ export class AccessController {
 
   @Post('companies/:companyId/invites')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createCompanyInviteSchema))
   async createInvite(
     @Param('companyId') companyId: string,
-    @Body() body: { allowedJoinTypes: string; defaultsPayload?: Record<string, unknown> | null; agentMessage?: string | null },
+    @Body(new ZodValidationPipe(createCompanyInviteSchema)) body: { allowedJoinTypes: string; defaultsPayload?: Record<string, unknown> | null; agentMessage?: string | null },
     @CurrentActor() actor: Actor,
     @Req() req: Request,
     @Res() res: Response,
@@ -72,10 +70,9 @@ export class AccessController {
 
   @Post('companies/:companyId/openclaw/invite-prompt')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createOpenClawInvitePromptSchema))
   async createOpenClawInvitePrompt(
     @Param('companyId') companyId: string,
-    @Body() body: { agentMessage?: string | null },
+    @Body(new ZodValidationPipe(createOpenClawInvitePromptSchema)) body: { agentMessage?: string | null },
     @CurrentActor() actor: Actor,
     @Req() req: Request,
     @Res() res: Response,
@@ -127,10 +124,9 @@ export class AccessController {
 
   @Public()
   @Post('invites/:token/accept')
-  @UsePipes(new ZodValidationPipe(acceptInviteSchema))
   async acceptInvite(
     @Param('token') token: string,
-    @Body() body: Record<string, unknown>,
+    @Body(new ZodValidationPipe(acceptInviteSchema)) body: Record<string, unknown>,
     @CurrentActor() actor: Actor,
     @Req() req: Request,
     @Res() res: Response,

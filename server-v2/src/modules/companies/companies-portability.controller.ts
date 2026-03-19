@@ -6,7 +6,6 @@ import {
   Post,
   Req,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -36,19 +35,17 @@ export class CompaniesPortabilityController {
 
   @Post('companies/:companyId/export')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(companyPortabilityExportSchema))
   exportBundle(
     @Param('companyId') companyId: string,
-    @Body() dto: CompanyPortabilityExportDto,
+    @Body(new ZodValidationPipe(companyPortabilityExportSchema)) dto: CompanyPortabilityExportDto,
   ) {
     return this.portabilityService.exportBundle(companyId, dto);
   }
 
   @Post('companies/import/preview')
-  @UsePipes(new ZodValidationPipe(companyPortabilityPreviewSchema))
   previewImport(
     @Req() req: Request,
-    @Body() dto: CompanyPortabilityPreviewDto,
+    @Body(new ZodValidationPipe(companyPortabilityPreviewSchema)) dto: CompanyPortabilityPreviewDto,
   ) {
     const actor = (req as unknown as Record<string, unknown>)[REQUEST_ACTOR_KEY] as Actor;
     if (dto.target.mode === 'existing_company') {
@@ -60,10 +57,9 @@ export class CompaniesPortabilityController {
   }
 
   @Post('companies/import')
-  @UsePipes(new ZodValidationPipe(companyPortabilityImportSchema))
   async importBundle(
     @Req() req: Request,
-    @Body() dto: CompanyPortabilityImportDto,
+    @Body(new ZodValidationPipe(companyPortabilityImportSchema)) dto: CompanyPortabilityImportDto,
   ) {
     const actor = (req as unknown as Record<string, unknown>)[REQUEST_ACTOR_KEY] as Actor;
     if (dto.target.mode === 'existing_company') {

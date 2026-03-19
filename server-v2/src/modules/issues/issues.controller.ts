@@ -10,7 +10,6 @@ import {
   Query,
   Res,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -60,10 +59,9 @@ export class IssuesController {
 
   @Post('companies/:companyId/issues')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(createIssueSchema))
   async create(
     @Param('companyId') companyId: string,
-    @Body() dto: CreateIssueDto,
+    @Body(new ZodValidationPipe(createIssueSchema)) dto: CreateIssueDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
@@ -72,10 +70,9 @@ export class IssuesController {
   }
 
   @Patch('issues/:id')
-  @UsePipes(new ZodValidationPipe(updateIssueSchema))
   update(
     @Param('id') id: string,
-    @Body() dto: UpdateIssueDto,
+    @Body(new ZodValidationPipe(updateIssueSchema)) dto: UpdateIssueDto,
     @CurrentActor() actor: Actor,
   ) {
     return this.issuesService.update(id, dto, actor);

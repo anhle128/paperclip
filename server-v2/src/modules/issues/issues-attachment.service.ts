@@ -29,9 +29,10 @@ export class IssuesAttachmentService {
   ) {}
 
   async list(issueId: string, actor: Actor) {
-    const issue = await this.issueRepo.findById(issueId);
+    const resolvedId = await this.resolveId(issueId);
+    const issue = await this.issueRepo.findById(resolvedId);
     if (!issue) throw new NotFoundException('Issue not found');
-    const attachments = await this.issueRepo.listAttachments(issueId);
+    const attachments = await this.issueRepo.listAttachments(resolvedId);
     return attachments.map(withContentPath);
   }
 
@@ -85,6 +86,17 @@ export class IssuesAttachmentService {
       contentType: attachment.contentType || object.contentType || 'application/octet-stream',
       contentLength: attachment.byteSize || object.contentLength || 0,
     };
+  }
+
+  /** Resolve human-readable identifier (e.g. TES-1) to UUID. */
+  private async resolveId(idOrIdentifier: string): Promise<string> {
+    if (/^[A-Z]+-\d+$/i.test(idOrIdentifier)) {
+      if (this.issueRepo.findByIdentifier) {
+        const issue = await this.issueRepo.findByIdentifier(idOrIdentifier);
+        if (issue) return issue.id;
+      }
+    }
+    return idOrIdentifier;
   }
 
   async remove(attachmentId: string) {

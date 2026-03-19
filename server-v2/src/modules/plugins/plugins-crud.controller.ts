@@ -12,7 +12,7 @@ import { PluginsService } from './plugins.service.js';
  * All routes require board actor (via BoardMutationGuard or global ActorGuard).
  * Mounted under /api/plugins via module prefix.
  */
-@Controller('api/plugins')
+@Controller('plugins')
 @UseGuards(BoardMutationGuard)
 export class PluginsCrudController {
   constructor(@Inject(PluginsService) private readonly pluginsService: PluginsService) {}

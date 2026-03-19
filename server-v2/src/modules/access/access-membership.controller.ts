@@ -10,7 +10,6 @@ import {
   Query,
   Res,
   UseGuards,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -70,10 +69,9 @@ export class AccessMembershipController {
 
   @Public()
   @Post('join-requests/:requestId/claim-api-key')
-  @UsePipes(new ZodValidationPipe(claimJoinRequestApiKeySchema))
   async claimApiKey(
     @Param('requestId') requestId: string,
-    @Body() body: { claimSecret: string },
+    @Body(new ZodValidationPipe(claimJoinRequestApiKeySchema)) body: { claimSecret: string },
     @Res() res: Response,
   ) {
     const result = await this.membershipService.claimApiKey(requestId, body.claimSecret);
@@ -93,11 +91,10 @@ export class AccessMembershipController {
 
   @Patch('companies/:companyId/members/:memberId/permissions')
   @UseGuards(CompanyMemberGuard)
-  @UsePipes(new ZodValidationPipe(updateMemberPermissionsSchema))
   async updateMemberPermissions(
     @Param('companyId') companyId: string,
     @Param('memberId') memberId: string,
-    @Body() body: { grants: Array<{ permissionKey: string; scope?: Record<string, unknown> | null }> },
+    @Body(new ZodValidationPipe(updateMemberPermissionsSchema)) body: { grants: Array<{ permissionKey: string; scope?: Record<string, unknown> | null }> },
     @CurrentActor() actor: Actor,
   ) {
     return this.membershipService.updateMemberPermissions(companyId, memberId, body.grants ?? [], actor);
@@ -134,10 +131,9 @@ export class AccessMembershipController {
   }
 
   @Put('admin/users/:userId/company-access')
-  @UsePipes(new ZodValidationPipe(updateUserCompanyAccessSchema))
   async setUserCompanyAccess(
     @Param('userId') userId: string,
-    @Body() body: { companyIds?: string[] },
+    @Body(new ZodValidationPipe(updateUserCompanyAccessSchema)) body: { companyIds?: string[] },
     @CurrentActor() actor: Actor,
   ) {
     return this.roleService.setUserCompanyAccess(userId, body.companyIds ?? [], actor);

@@ -4,7 +4,6 @@ import {
   Inject,
   Param,
   Post,
-  UsePipes,
 } from '@nestjs/common';
 
 import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
@@ -18,10 +17,9 @@ export class IssuesCheckoutController {
   constructor(@Inject(IssuesCheckoutService) private readonly checkoutService: IssuesCheckoutService) {}
 
   @Post('issues/:id/checkout')
-  @UsePipes(new ZodValidationPipe(checkoutIssueSchema))
   checkout(
     @Param('id') id: string,
-    @Body() dto: CheckoutIssueDto,
+    @Body(new ZodValidationPipe(checkoutIssueSchema)) dto: CheckoutIssueDto,
     @CurrentActor() actor: Actor,
   ) {
     return this.checkoutService.checkout(id, dto, actor);
