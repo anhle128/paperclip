@@ -1,13 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { Inject, Logger, Optional } from '@nestjs/common';
-import {
-  OnGatewayConnection,
-  OnGatewayDisconnect,
-  OnGatewayInit,
-  WebSocketGateway,
-} from '@nestjs/websockets';
-import type { WebSocket, WebSocketServer } from 'ws';
+import type { Duplex } from 'node:stream';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
+import { WebSocket, WebSocketServer } from 'ws';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Db } from '@paperclipai/db';
 import { agentApiKeys, companyMemberships, instanceUserRoles } from '@paperclipai/db';
@@ -18,18 +14,13 @@ import {
   SESSION_FROM_HEADERS_RESOLVER,
   type SessionFromHeadersResolver,
 } from '../auth/index.js';
-import { LIVE_EVENTS_SUBSCRIBE } from './realtime.tokens.js';
-
-type SubscribeFn = (companyId: string, listener: (event: unknown) => void) => () => void;
+import { LiveEventsService } from './live-events.service.js';
 
 interface UpgradeContext {
   companyId: string;
   actorType: 'board' | 'agent';
   actorId: string;
 }
-
-/** Key attached to IncomingMessage during upgrade auth. */
-const UPGRADE_CTX_KEY = '__paperclipUpgradeCtx';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -66,34 +57,44 @@ function headersFromIncomingMessage(req: IncomingMessage): Headers {
   return headers;
 }
 
+/** Reject a raw socket before the WebSocket handshake completes. */
+function rejectUpgrade(socket: Duplex, status: string, reason: string): void {
+  socket.write(`HTTP/1.1 ${status}\r\nContent-Type: text/plain\r\n\r\n${reason}`);
+  socket.destroy();
+}
+
 /**
- * NestJS WebSocket gateway for company-scoped live events.
- * Mirrors old server's live-events-ws.ts behaviour:
- * - Auth during handleConnection (API key, session, local_trusted)
- * - Subscribes to per-company EventEmitter and pushes JSON to client
- * - Ping/pong heartbeat every 30 s
+ * Manual WebSocket server for company-scoped live events.
+ * Uses noServer mode with manual upgrade handling (like the legacy server)
+ * to support pattern-based path matching on /api/companies/:id/events/ws.
  */
-@WebSocketGateway({ path: '/api/companies' })
-export class LiveEventsGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
-{
+@Injectable()
+export class LiveEventsGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(LiveEventsGateway.name);
   private readonly cleanupByClient = new Map<WebSocket, () => void>();
   private readonly aliveByClient = new Map<WebSocket, boolean>();
+  private wss: WebSocketServer | null = null;
   private pingInterval: ReturnType<typeof setInterval> | null = null;
+  private upgradeHandler: ((req: IncomingMessage, socket: Duplex, head: Buffer) => void) | null =
+    null;
 
   constructor(
     @Inject(DATABASE) private readonly db: Db,
     @Inject(APP_CONFIG) private readonly config: Config,
-    @Inject(LIVE_EVENTS_SUBSCRIBE) private readonly subscribe: SubscribeFn,
+    @Inject(LiveEventsService) private readonly liveEventsService: LiveEventsService,
     @Optional()
     @Inject(SESSION_FROM_HEADERS_RESOLVER)
     private readonly resolveSessionFromHeaders: SessionFromHeadersResolver | null,
+    @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost,
   ) {}
 
-  afterInit(server: WebSocketServer): void {
+  onApplicationBootstrap(): void {
+    this.wss = new WebSocketServer({ noServer: true });
+
+    // Ping/pong heartbeat every 30s
     this.pingInterval = setInterval(() => {
-      for (const client of server.clients) {
+      if (!this.wss) return;
+      for (const client of this.wss.clients) {
         if (!this.aliveByClient.get(client)) {
           client.terminate();
           continue;
@@ -102,51 +103,99 @@ export class LiveEventsGateway
         client.ping();
       }
     }, 30_000);
-  }
 
-  async handleConnection(client: WebSocket, req: IncomingMessage): Promise<void> {
-    const url = new URL(req.url ?? '', 'http://localhost');
-    const companyId = parseCompanyId(url.pathname);
+    // Connection handler — runs after successful upgrade
+    this.wss.on('connection', (client: WebSocket, req: IncomingMessage) => {
+      const context = (req as IncomingMessage & { __upgradeCtx?: UpgradeContext }).__upgradeCtx;
+      if (!context) {
+        client.close(1008, 'missing context');
+        return;
+      }
 
-    if (!companyId) {
-      client.close(1008, 'invalid path');
-      return;
-    }
+      const sendEvent = (event: unknown) => {
+        if (client.readyState !== WebSocket.OPEN) return;
+        client.send(JSON.stringify(event));
+      };
 
-    const context = await this.authorizeUpgrade(req, companyId, url);
-    if (!context) {
-      client.close(1008, 'forbidden');
-      return;
-    }
+      const unsubCompany = this.liveEventsService.subscribeCompany(context.companyId, sendEvent);
+      const unsubGlobal = this.liveEventsService.subscribeGlobal(sendEvent);
 
-    const unsubscribe = this.subscribe(context.companyId, (event) => {
-      if (client.readyState !== client.OPEN) return;
-      client.send(JSON.stringify(event));
-    });
-
-    this.cleanupByClient.set(client, unsubscribe);
-    this.aliveByClient.set(client, true);
-
-    client.on('pong', () => {
+      this.cleanupByClient.set(client, () => {
+        unsubCompany();
+        unsubGlobal();
+      });
       this.aliveByClient.set(client, true);
+
+      client.on('pong', () => {
+        this.aliveByClient.set(client, true);
+      });
+
+      client.on('close', () => {
+        const cleanup = this.cleanupByClient.get(client);
+        if (cleanup) cleanup();
+        this.cleanupByClient.delete(client);
+        this.aliveByClient.delete(client);
+      });
+
+      client.on('error', (err: Error) => {
+        this.logger.warn(`live websocket client error companyId=${context.companyId}: ${err.message}`);
+      });
     });
 
-    client.on('error', (err: Error) => {
-      this.logger.warn(`live websocket client error companyId=${context.companyId}: ${err.message}`);
-    });
-  }
+    // Listen for HTTP upgrade events on the underlying server
+    const httpServer = this.httpAdapterHost.httpAdapter.getHttpServer();
+    this.upgradeHandler = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+      if (!req.url) {
+        socket.destroy();
+        return;
+      }
 
-  handleDisconnect(client: WebSocket): void {
-    const cleanup = this.cleanupByClient.get(client);
-    if (cleanup) cleanup();
-    this.cleanupByClient.delete(client);
-    this.aliveByClient.delete(client);
+      const url = new URL(req.url, 'http://localhost');
+      const companyId = parseCompanyId(url.pathname);
+      if (!companyId) {
+        // Not our path — let other upgrade handlers (if any) deal with it
+        return;
+      }
+
+      void this.authorizeUpgrade(req, companyId, url)
+        .then((context) => {
+          if (!context) {
+            rejectUpgrade(socket, '403 Forbidden', 'forbidden');
+            return;
+          }
+
+          // Attach context to the request for the connection handler
+          (req as IncomingMessage & { __upgradeCtx?: UpgradeContext }).__upgradeCtx = context;
+
+          this.wss!.handleUpgrade(req, socket, head, (ws) => {
+            this.wss!.emit('connection', ws, req);
+          });
+        })
+        .catch((err) => {
+          this.logger.error(`failed websocket upgrade authorization: ${(err as Error).message}`);
+          rejectUpgrade(socket, '500 Internal Server Error', 'upgrade failed');
+        });
+    };
+
+    httpServer.on('upgrade', this.upgradeHandler);
+    this.logger.log('Live events WebSocket server initialized');
   }
 
   onModuleDestroy(): void {
     if (this.pingInterval) {
       clearInterval(this.pingInterval);
       this.pingInterval = null;
+    }
+
+    if (this.upgradeHandler) {
+      const httpServer = this.httpAdapterHost.httpAdapter.getHttpServer();
+      httpServer.removeListener('upgrade', this.upgradeHandler);
+      this.upgradeHandler = null;
+    }
+
+    if (this.wss) {
+      this.wss.close();
+      this.wss = null;
     }
   }
 

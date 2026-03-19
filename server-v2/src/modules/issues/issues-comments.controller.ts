@@ -8,7 +8,6 @@ import {
   Post,
   Query,
   Res,
-  UsePipes,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -48,7 +47,7 @@ export class IssuesCommentsController {
       ? Math.min(Math.floor(limitRaw), 500)
       : null;
 
-    return this.commentsService.listComments(id, {
+    return this.commentsService.listComments(issue.id, {
       afterCommentId: afterId,
       order: sortOrder,
       limit,
@@ -66,7 +65,7 @@ export class IssuesCommentsController {
     CompanyMemberGuard.assertCompanyAccess(actor, issue.companyId);
 
     const comment = await this.commentsService.getComment(commentId);
-    if (!comment || comment.issueId !== id) {
+    if (!comment || comment.issueId !== issue.id) {
       throw new NotFoundException('Comment not found');
     }
     return comment;
@@ -74,17 +73,16 @@ export class IssuesCommentsController {
 
   /** POST /issues/:id/comments — add comment with optional reopen/interrupt */
   @Post('issues/:id/comments')
-  @UsePipes(new ZodValidationPipe(addIssueCommentSchema))
   async addComment(
     @Param('id') id: string,
-    @Body() dto: AddIssueCommentDto,
+    @Body(new ZodValidationPipe(addIssueCommentSchema)) dto: AddIssueCommentDto,
     @CurrentActor() actor: Actor,
     @Res() res: Response,
   ) {
     const issue = await this.issuesService.getById(id, actor);
     CompanyMemberGuard.assertCompanyAccess(actor, issue.companyId);
 
-    const comment = await this.commentsService.addComment(id, dto, actor, {
+    const comment = await this.commentsService.addComment(issue.id, dto, actor, {
       id: issue.id,
       companyId: issue.companyId,
       status: issue.status,
